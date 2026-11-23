@@ -678,7 +678,8 @@
       "35": 10400000,
       "45": 9200000,
       "46": 9200000,
-      "47": 9200000
+      "47": 9200000,
+      "48": 9200000
     };
     const LAYER_2_WEEK_TARGETS = {
       "23": 7400000,
@@ -696,7 +697,8 @@
       "35": 6720000,
       "45": 4900000,
       "46": 4900000,
-      "47": 4900000
+      "47": 4900000,
+      "48": 4900000
     };
     const WEEK_25_LAYER_1_TIERS = [0, 0.5, 0.75, 1, 1.25];
     const WEEK_28_LAYER_1_TIERS = [0, 0.4, 0.5, 0.75, 1, 1.25];
@@ -978,7 +980,7 @@
     };
     const JUNE_INCENTIVE_WEEKS = new Set(["23", "24"]);
     // Week dengan target sudah ada tetapi schema incentive masih to be confirmed (rate = 0 sampai schema masuk)
-    const TBC_SCHEMA_WEEKS = new Set([]); // agent
+    const TBC_SCHEMA_WEEKS = new Set(["48"]); // agent
     function isTbcSchemaWeek(week) { return TBC_SCHEMA_WEEKS.has(String(week)); }
     const TBC_LEADER_SCHEMA_WEEKS = new Set(["47"]); // leader/coach
     function isTbcLeaderSchemaWeek(week) { return TBC_LEADER_SCHEMA_WEEKS.has(String(week)); }
@@ -1011,7 +1013,7 @@
       const team = normalizedTeamCategory(row.teamCategory);
       if (hasLayer2AgentTargetOverride(row.agent, row.week)) return true;
       if (team === "LAYER 1") return true;
-      return team === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"].includes(String(row.week));
+      return team === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"].includes(String(row.week));
     }
     function isYosuaLeaderName(coach) {
       return String(coach || "").trim().toLowerCase() === "yosua sitorus";
@@ -1027,7 +1029,7 @@
       const overrideTarget = layer2AgentTargetOverride(agent, week);
       if (overrideTarget) return overrideTarget;
       const normalizedTeam = normalizedTeamCategory(teamCategory);
-      if (normalizedTeam === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"].includes(String(week))) {
+      if (normalizedTeam === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"].includes(String(week))) {
         return LAYER_2_WEEK_TARGETS[String(week)] || 0;
       }
       return LAYER_1_WEEK_TARGETS[String(week)] || calculatorSchema?.targetRevenue || 0;
@@ -1189,7 +1191,7 @@
       });
     }
     // Week yang schema incentive-nya sudah diinfokan user; tab Universe menghitung incentive dari schema ini.
-    const UNIVERSE_SCHEMA_WEEKS = new Set(["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"]);
+    const UNIVERSE_SCHEMA_WEEKS = new Set(["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"]);
     const UNIVERSE_SCHEMA_PRODUCTS = ["BAC & Mathchamps Offline", "BAON Elite", "BAON Prem", "BAON Reg", "Others", "RB", "RGP Online", "RGP Offline", "Math Champs Online", "Skill Academy"];
     function universeSchemaCategory(row) {
       const product = String(row.product || "").trim();
@@ -2155,7 +2157,7 @@
         const categories = {};
         let incentive = 0;
         group.rows.forEach((row) => {
-          const category = categoryFn ? categoryFn(row) : ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"].includes(String(group.week)) ? week25ProductCategory(row) : productCategory(row);
+          const category = categoryFn ? categoryFn(row) : ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"].includes(String(group.week)) ? week25ProductCategory(row) : productCategory(row);
           const amount = row.amount;
           const rate = schemaRateFor(category, achievement, group.week, schemaTeamCategory);
           const value = amount * rate;
@@ -2262,7 +2264,7 @@
     }
     function priceTableIncentiveContext() {
       const singleWeek = selectedSingleWeek();
-      const week = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"].includes(singleWeek) ? singleWeek : "26";
+      const week = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"].includes(singleWeek) ? singleWeek : "26";
       const selectedTeams = selectedValues(teamFilter).map(normalizedTeamCategory).filter((team) => team && team !== "ALL");
       const selectedTeam = selectedTeams.length === 1 ? selectedTeams[0] : "";
       const layer = selectedTeam === "LAYER 2" ? "LAYER 2" : "LAYER 1";
@@ -2318,7 +2320,7 @@
       }).join("");
     }
     function schemaInfoCard() {
-      const schemaWeekList = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47"];
+      const schemaWeekList = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48"];
       const pickedWeeks = selectedValues(weekFilter)
         .filter((value) => value !== "all" && schemaWeekList.includes(String(value)))
         .sort((a, b) => Number(a) - Number(b));
