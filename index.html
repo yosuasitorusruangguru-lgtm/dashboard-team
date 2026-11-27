@@ -548,9 +548,9 @@
   <script>
     const SHEET_ID = "1nI9uXMjZwSKTKHXcdLdqhKRWVBOi1eiBHTwjri8QxWo";
     const BAO_EARL_SHEET_ID = "1QnnBYPk4jWDVpyGJ7ZDBL7MLSeO8lzmEsK1ps-fxfuI";
-    const BAO_EARL_GID = "807982362";
-    const BAO_EARL_SHEET_NAME = "SPPOKT [26 OKT - 8 NOV 2026]";
-    const BAO_EARL_LABEL = "SPP OKT 26 Okt-8 Nov";
+    const BAO_EARL_GID = "1941966644";
+    const BAO_EARL_SHEET_NAME = "SPPNOV [24 NOV - 6 DES]";
+    const BAO_EARL_LABEL = "SPP NOV 24 Nov-6 Des";
     const BAO_TOPUP_GID = "79664970";
     const RUANGBELAJAR_SHEET_ID = "1GFN0S7EVVXy42oU_EHwh1GE1b_MihzR-i-2aZG9jjeE";
     const RUANGBELAJAR_GID = "1529053994";
@@ -559,8 +559,8 @@
     const EXTEND_BAO_GID = "1376922334";
     const EXTEND_BAO_SHEET_NAME = "EXTEND NOV";
     const EARLYBIRD_RUBEL_SHEET_ID = "1VRW9hVMTT9DQBkSz6SMJN_Kgb4p0EQnTF5FUCM-jxEk";
-    const EARLYBIRD_RUBEL_GID = "1451316917";
-    const EARLYBIRD_RUBEL_SHEET_NAME = "SIAPUJIAN (9 - 23 Nov 2026)";
+    const EARLYBIRD_RUBEL_GID = "2070335539";
+    const EARLYBIRD_RUBEL_SHEET_NAME = "SPPNOVEMBER (24 Nov - 6 Des 26)";
     const FLASHSALE_RG_SHEET_ID = "1QnnBYPk4jWDVpyGJ7ZDBL7MLSeO8lzmEsK1ps-fxfuI";
     const FLASHSALE_RG_GID = "1252873967";
     const JADWAL_BAC_SHEET_ID = "1oChTs2KBk7GgjKXMfmbabE38ng4NQol86lMYR90ib-A";
@@ -1259,7 +1259,7 @@
       const match = text.match(/(\d{1,2})/);
       return match ? `${match[1].padStart(2, "0")}.00` : "";
     }
-    // Sheet SPPOKT: A serial, B nama, C base, D-E ATL before (hidden), F-G ATL after, H-I BTL before (hidden), J-K BTL after, L cashback e-wallet.
+    // Sheet SPP BAO (SPPOKT/SPPNOV, kolom M-P hidden juga tidak dipakai): A serial, B nama, C base, D-E ATL before (hidden), F-G ATL after, H-I BTL before (hidden), J-K BTL after, L cashback e-wallet.
     // Baris yang di-hide tidak ikut dari gviz; kolom yang di-hide (D, E, H, I) tidak dipakai.
     function sheetHeaderGroup(table, colIndex, labelPrefix) {
       const label = String(table?.cols?.[colIndex]?.label || "").trim();
@@ -1410,7 +1410,7 @@
       if (formatted) return Number(formatted) || 0;
       return parseMoney(cell(row, index));
     }
-    // Sheet SIAPUJIAN: A deeplink, B paket, C serial, D kategori (hidden), E nama, F masa aktif, G base, H ATL disc, I after lunas, J rounding, K BTL disc, L lunas, M cashback.
+    // Sheet RB (SIAPUJIAN/SPPNOVEMBER, kolom N-Z hidden tidak dipakai): A deeplink, B paket, C serial, D kategori (hidden), E nama, F masa aktif, G base, H ATL disc, I after lunas, J rounding, K BTL disc, L lunas, M cashback.
     function parseEarlybirdRubel(table) {
       let currentGroup = sheetHeaderGroup(table, 4, "PACKAGE NAME");
       return (table.rows || []).map((row) => {
