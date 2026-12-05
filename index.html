@@ -2322,7 +2322,12 @@
     // Kalkulator incentive agent Layer 1 (permintaan user 5 Des 2026)
     const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49"];
     const calcL1State = { week: "", target: 0, revenue: {} };
-    function calcL1Digits(v) { return Number(String(v || "").replace(/[^0-9]/g, "")) || 0; }
+    function calcL1Digits(v) {
+      // Terima angka hasil copy spreadsheet: 2.326.794 / 2,326,794 / Rp 2.326.794 / 2326794 / 2.326.794,50 / 2,326,794.50
+      let text = String(v || "").replace(/[^0-9.,]/g, "");
+      text = text.replace(/[.,]\d{1,2}$/, "");
+      return Number(text.replace(/[.,]/g, "")) || 0;
+    }
     function calcL1Pct(v) { return `${num(v * 100, v * 100 % 1 ? 2 : 0)}%`; }
     function calcL1Compute() {
       const week = calcL1State.week;
