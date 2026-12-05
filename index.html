@@ -2322,6 +2322,8 @@
     // Kalkulator incentive agent Layer 1 (permintaan user 5 Des 2026)
     const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49"];
     const calcL1State = { week: "", target: 0, revenue: {}, th: 0 };
+    function calcL1Entries(c) { const list = calcL1State.revenue[c]; return Array.isArray(list) && list.length ? list : [0]; }
+    function calcL1Rev(c) { return calcL1Entries(c).reduce((sum, v) => sum + (v || 0), 0); }
     function calcL1ThList(week) { return agentTiersForWeek(week).filter((t) => t > 0); }
     function calcL1ThOptions() {
       const list = calcL1ThList(calcL1State.week);
@@ -2339,7 +2341,7 @@
       const cats = Object.keys(schemaRatesFor(week, "LAYER 1"));
       const tiers = agentTiersForWeek(week);
       const target = calcL1State.target;
-      const total = cats.reduce((sum, c) => sum + (calcL1State.revenue[c] || 0), 0);
+      const total = cats.reduce((sum, c) => sum + calcL1Rev(c), 0);
       const achievement = target ? total / target : 0;
       let tier = 0;
       tiers.forEach((t) => { if (achievement >= t) tier = t; });
@@ -2348,7 +2350,7 @@
       const thTier = th ? thList[th - 1] : 0;
       const usedTier = th ? thTier : tier;
       const lines = cats.map((c) => {
-        const revenue = calcL1State.revenue[c] || 0;
+        const revenue = calcL1Rev(c);
         const rate = schemaRateFor(c, usedTier, week, "LAYER 1");
         return { category: c, revenue, rate, incentive: revenue * rate };
       });
@@ -2356,7 +2358,7 @@
       const atTier = (t) => {
         const goal = target * t;
         const scale = total ? goal / total : 0;
-        const value = cats.reduce((sum, c) => sum + (calcL1State.revenue[c] || 0) * scale * schemaRateFor(c, t, week, "LAYER 1"), 0);
+        const value = cats.reduce((sum, c) => sum + calcL1Rev(c) * scale * schemaRateFor(c, t, week, "LAYER 1"), 0);
         return { tier: t, revenue: goal, incentive: value };
       };
       const tierRows = tiers.filter((t) => t > 0).map(atTier);
@@ -2418,8 +2420,8 @@
             </label>
             <button class="button" id="calcL1Reset" type="button">Kosongkan revenue</button>
           </div>
-          ${tbc ? "" : `<div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue (Rp)</th></tr></thead><tbody>
-            ${cats.map((c) => `<tr><td>${esc(c)}</td><td class="number"><input class="calcL1Rev" data-cat="${esc(c)}" type="text" inputmode="numeric" placeholder="0" value="${calcL1State.revenue[c] ? num(calcL1State.revenue[c]) : ""}" style="width:100%;max-width:200px;text-align:right"></td></tr>`).join("")}
+          ${tbc ? "" : `<div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue (Rp)</th><th class="number">Subtotal</th></tr></thead><tbody>
+            ${cats.map((c, ci) => { const entries = calcL1Entries(c); return `<tr><td style="vertical-align:top;padding-top:14px">${esc(c)}</td><td class="number"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${entries.map((v, i) => `<div style="display:flex;gap:6px;align-items:center"><input class="calcL1Rev" data-ci="${ci}" data-i="${i}" type="text" inputmode="numeric" placeholder="0" value="${v ? num(v) : ""}" style="width:180px;text-align:right"><button class="button calcL1Del" data-ci="${ci}" data-i="${i}" type="button" title="Hapus revenue ini" style="padding:4px 10px">×</button></div>`).join("")}<button class="button calcL1Add" data-ci="${ci}" type="button" style="padding:4px 10px">+ Tambah rev</button></div></td><td class="number" style="vertical-align:top;padding-top:14px;font-weight:600" id="calcL1Sub${ci}">${calcL1Rev(c) ? rupiah(calcL1Rev(c)) : "-"}</td></tr>`; }).join("")}
           </tbody></table></div>
           <div class="note" style="margin-top:8px">Top up/upgrade "ke &lt;paket&gt;" dihitung sebagai paket setelah "ke" (ke Privat → BAON Elite). Achievement = total revenue ÷ target; rate setiap produk mengikuti tier achievement tersebut.</div>`}
         </section>
@@ -2438,10 +2440,32 @@
       const targetEl = document.getElementById("calcL1Target");
       targetEl.addEventListener("input", () => { calcL1State.target = calcL1Digits(targetEl.value); thEl.innerHTML = calcL1ThOptions(); refresh(); });
       targetEl.addEventListener("blur", () => { targetEl.value = num(calcL1State.target); });
+      const setEntries = (ci, list) => { calcL1State.revenue[cats[ci]] = list; };
       contentEl.querySelectorAll(".calcL1Rev").forEach((el) => {
-        el.addEventListener("input", () => { calcL1State.revenue[el.dataset.cat] = calcL1Digits(el.value); refresh(); });
-        el.addEventListener("blur", () => { const v = calcL1State.revenue[el.dataset.cat]; el.value = v ? num(v) : ""; });
+        const ci = Number(el.dataset.ci), i = Number(el.dataset.i);
+        el.addEventListener("input", () => {
+          const list = [...calcL1Entries(cats[ci])];
+          list[i] = calcL1Digits(el.value);
+          setEntries(ci, list);
+          const sub = calcL1Rev(cats[ci]);
+          document.getElementById(`calcL1Sub${ci}`).textContent = sub ? rupiah(sub) : "-";
+          refresh();
+        });
+        el.addEventListener("blur", () => { const v = calcL1Entries(cats[ci])[i]; el.value = v ? num(v) : ""; });
       });
+      contentEl.querySelectorAll(".calcL1Add").forEach((el) => el.addEventListener("click", () => {
+        const ci = Number(el.dataset.ci);
+        const list = [...calcL1Entries(cats[ci]), 0];
+        setEntries(ci, list);
+        renderCalcL1();
+        contentEl.querySelector(`.calcL1Rev[data-ci="${ci}"][data-i="${list.length - 1}"]`)?.focus();
+      }));
+      contentEl.querySelectorAll(".calcL1Del").forEach((el) => el.addEventListener("click", () => {
+        const ci = Number(el.dataset.ci), i = Number(el.dataset.i);
+        const list = calcL1Entries(cats[ci]).filter((_, idx) => idx !== i);
+        setEntries(ci, list.length ? list : [0]);
+        renderCalcL1();
+      }));
       document.getElementById("calcL1Reset").addEventListener("click", () => { calcL1State.revenue = {}; renderCalcL1(); });
     }
     function schemaInfoForWeek(week) {
