@@ -2321,7 +2321,12 @@
     }
     // Kalkulator incentive agent Layer 1 (permintaan user 5 Des 2026)
     const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49"];
-    const calcL1State = { week: "", target: 0, revenue: {} };
+    const calcL1State = { week: "", target: 0, revenue: {}, th: 0 };
+    function calcL1ThList(week) { return agentTiersForWeek(week).filter((t) => t > 0); }
+    function calcL1ThOptions() {
+      const list = calcL1ThList(calcL1State.week);
+      return `<option value="0"${!calcL1State.th ? " selected" : ""}>Otomatis (sesuai achievement)</option>` + list.map((t, i) => `<option value="${i + 1}"${calcL1State.th === i + 1 ? " selected" : ""}>TH ${i + 1} · ${calcL1Pct(t)} · ${rupiah(calcL1State.target * t)}</option>`).join("");
+    }
     function calcL1Digits(v) {
       // Terima angka hasil copy spreadsheet: 2.326.794 / 2,326,794 / Rp 2.326.794 / 2326794 / 2.326.794,50 / 2,326,794.50
       let text = String(v || "").replace(/[^0-9.,]/g, "");
@@ -2338,9 +2343,13 @@
       const achievement = target ? total / target : 0;
       let tier = 0;
       tiers.forEach((t) => { if (achievement >= t) tier = t; });
+      const thList = calcL1ThList(week);
+      const th = calcL1State.th && calcL1State.th <= thList.length ? calcL1State.th : 0;
+      const thTier = th ? thList[th - 1] : 0;
+      const usedTier = th ? thTier : tier;
       const lines = cats.map((c) => {
         const revenue = calcL1State.revenue[c] || 0;
-        const rate = schemaRateFor(c, achievement, week, "LAYER 1");
+        const rate = schemaRateFor(c, usedTier, week, "LAYER 1");
         return { category: c, revenue, rate, incentive: revenue * rate };
       });
       const incentive = lines.reduce((sum, l) => sum + l.incentive, 0);
@@ -2352,32 +2361,38 @@
       };
       const tierRows = tiers.filter((t) => t > 0).map(atTier);
       const next = tiers.find((t) => t > tier && t > achievement);
-      return { week, cats, tiers, target, total, achievement, tier, lines, incentive, tierRows, next: next ? atTier(next) : null };
+      return { week, cats, tiers, target, total, achievement, tier, th, thTier, usedTier, thList, lines, incentive, tierRows, next: next ? atTier(next) : null };
     }
     function calcL1ResultHtml() {
       const week = calcL1State.week;
       if (isTbcSchemaWeek(week)) return tbcSchemaNote(week);
       const r = calcL1Compute();
-      const nextNote = !r.total
+      const thLabel = (t) => { const i = r.thList.indexOf(t); return i >= 0 ? `TH ${i + 1} (${calcL1Pct(t)})` : calcL1Pct(t); };
+      const thNote = r.th
+        ? (r.achievement >= r.thTier
+          ? `Rate memakai <b>${thLabel(r.thTier)}</b> yang dipilih. Achievement aktual ${calcL1Pct(r.achievement)} sudah mencapai threshold ini.`
+          : `Rate memakai <b>${thLabel(r.thTier)}</b> yang dipilih (simulasi). Achievement aktual ${calcL1Pct(r.achievement)} — kurang <b>${rupiah(r.target * r.thTier - r.total)}</b> untuk benar-benar mencapai ${thLabel(r.thTier)} (${rupiah(r.target * r.thTier)}).`)
+        : "";
+      const nextNote = r.th ? thNote : !r.total
         ? "Isi revenue per produk untuk melihat hasil."
         : r.next
-          ? `Kurang <b>${rupiah(r.next.revenue - r.total)}</b> lagi untuk tier <b>${calcL1Pct(r.next.tier)}</b> → incentive menjadi <b>${rupiah(r.next.incentive)}</b> (komposisi produk sama).`
+          ? `Kurang <b>${rupiah(r.next.revenue - r.total)}</b> lagi untuk <b>${thLabel(r.next.tier)}</b> → incentive menjadi <b>${rupiah(r.next.incentive)}</b> (komposisi produk sama).`
           : "Sudah di tier tertinggi schema.";
       return `
         <section class="kpis">
           ${kpi("Total Revenue", rupiah(r.total), `Target ${rupiah(r.target)}`)}
           ${kpi("Achievement", calcL1Pct(r.achievement), "Total revenue ÷ target")}
-          ${kpi("Tier", calcL1Pct(r.tier), `Tier schema: ${r.tiers.map(calcL1Pct).join(" / ")}`)}
+          ${kpi(r.th ? "Threshold dipakai" : "Tier", r.usedTier ? thLabel(r.usedTier) : "Di bawah TH 1", r.th ? `Dipilih manual · aktual ${r.tier ? thLabel(r.tier) : "di bawah TH 1"}` : r.thList.map((t, i) => `TH ${i + 1} = ${calcL1Pct(t)}`).join(" / "))}
           ${kpi("Total Incentive", rupiah(r.incentive), `Week ${week} · Layer 1`)}
         </section>
         <div class="note" style="margin:0 0 12px;padding:10px 12px;border:1px dashed #F2A33A;border-radius:8px;background:#FFF8EC">${nextNote}</div>
-        <div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue</th><th class="number">Rate tier ${calcL1Pct(r.tier)}</th><th class="number">Incentive</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue</th><th class="number">Rate ${r.usedTier ? thLabel(r.usedTier) : "tier 0%"}</th><th class="number">Incentive</th></tr></thead><tbody>
           ${r.lines.filter((l) => l.revenue).map((l) => `<tr><td>${esc(l.category)}</td><td class="number">${rupiah(l.revenue)}</td><td class="number">${num(l.rate * 100, 2)}%</td><td class="number">${rupiah(l.incentive)}</td></tr>`).join("") || `<tr><td colspan="4">Belum ada revenue yang diisi.</td></tr>`}
           <tr><td><b>Total</b></td><td class="number"><b>${rupiah(r.total)}</b></td><td></td><td class="number"><b>${rupiah(r.incentive)}</b></td></tr>
         </tbody></table></div>
         ${r.total ? `<div class="section-title" style="margin-top:16px"><h2>Simulasi per tier</h2><span class="note">Kalau revenue = target × tier, dengan komposisi produk yang sama</span></div>
         <div class="table-wrap"><table><thead><tr><th>Tier</th><th class="number">Revenue</th><th class="number">Incentive</th></tr></thead><tbody>
-          ${r.tierRows.map((t) => `<tr${t.tier === r.tier ? ' style="background:#E8F4F1;font-weight:600"' : ""}><td>${calcL1Pct(t.tier)}</td><td class="number">${rupiah(t.revenue)}</td><td class="number">${rupiah(t.incentive)}</td></tr>`).join("")}
+          ${r.tierRows.map((t) => `<tr${t.tier === r.usedTier ? ' style="background:#E8F4F1;font-weight:600"' : ""}><td>${thLabel(t.tier)}</td><td class="number">${rupiah(t.revenue)}</td><td class="number">${rupiah(t.incentive)}</td></tr>`).join("")}
         </tbody></table></div>` : ""}`;
     }
     function renderCalcL1() {
@@ -2398,6 +2413,9 @@
             <label class="note" style="display:flex;flex-direction:column;gap:4px">Target agent (bisa diubah)
               <input id="calcL1Target" type="text" inputmode="numeric" value="${num(calcL1State.target)}" style="min-width:160px">
             </label>
+            <label class="note" style="display:flex;flex-direction:column;gap:4px">Threshold (TH)
+              <select id="calcL1Th">${calcL1ThOptions()}</select>
+            </label>
             <button class="button" id="calcL1Reset" type="button">Kosongkan revenue</button>
           </div>
           ${tbc ? "" : `<div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue (Rp)</th></tr></thead><tbody>
@@ -2408,14 +2426,17 @@
         <section class="card" id="calcL1Result">${calcL1ResultHtml()}</section>
         ${tbc ? "" : `<section class="card"><div class="section-title"><h2>Schema rate Layer 1 · Week ${esc(week)}</h2></div>${schemaRateTable(schemaRatesFor(week, "LAYER 1"), agentTiersForWeek(week))}</section>`}`;
       const resultEl = document.getElementById("calcL1Result");
+      const thEl = document.getElementById("calcL1Th");
       const refresh = () => { resultEl.innerHTML = calcL1ResultHtml(); };
+      thEl.addEventListener("change", () => { calcL1State.th = Number(thEl.value) || 0; refresh(); });
       document.getElementById("calcL1Week").addEventListener("change", (e) => {
         calcL1State.week = e.target.value;
         calcL1State.target = targetForWeek(calcL1State.week, "LAYER 1");
+        if (calcL1State.th > calcL1ThList(calcL1State.week).length) calcL1State.th = 0;
         renderCalcL1();
       });
       const targetEl = document.getElementById("calcL1Target");
-      targetEl.addEventListener("input", () => { calcL1State.target = calcL1Digits(targetEl.value); refresh(); });
+      targetEl.addEventListener("input", () => { calcL1State.target = calcL1Digits(targetEl.value); thEl.innerHTML = calcL1ThOptions(); refresh(); });
       targetEl.addEventListener("blur", () => { targetEl.value = num(calcL1State.target); });
       contentEl.querySelectorAll(".calcL1Rev").forEach((el) => {
         el.addEventListener("input", () => { calcL1State.revenue[el.dataset.cat] = calcL1Digits(el.value); refresh(); });
