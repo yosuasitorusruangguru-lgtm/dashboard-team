@@ -490,7 +490,7 @@
       <button class="tab" data-view="universe">Universe</button>
       <button class="tab" data-view="dodolan">Dodolan</button>
       <button class="tab" data-view="allIncentive">All Incentive Agent</button>
-      <button class="tab" data-view="calcL1">Kalkulator Incentive L1</button>
+      <button class="tab" data-view="calcL1">Kalkulator Incentive Agent</button>
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
       <button class="tab" data-view="extendBao">Extend BAO</button>
       <button class="tab" data-view="ruangbelajar">Ruangbelajar</button>
@@ -2319,9 +2319,10 @@
     function agentTiersForWeek(week) {
       return ["47", "48", "49"].includes(String(week)) ? WEEK_47_LAYER_TIERS : String(week) === "46" ? WEEK_46_LAYER_TIERS : String(week) === "45" ? WEEK_45_LAYER_TIERS : (["34", "35"].includes(String(week)) ? WEEK_34_35_LAYER_TIERS : (["32", "33"].includes(String(week)) ? WEEK_32_33_LAYER_TIERS : (["30", "31"].includes(String(week)) ? WEEK_30_LAYER_TIERS : (["28", "29"].includes(String(week)) ? WEEK_28_LAYER_1_TIERS : WEEK_25_LAYER_1_TIERS))));
     }
-    // Kalkulator incentive agent Layer 1 (permintaan user 5 Des 2026)
+    // Kalkulator incentive agent Layer 1 / Layer 2 (permintaan user 5 Des 2026)
     const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49"];
-    const calcL1State = { week: "", target: 0, revenue: {}, th: 0 };
+    const calcL1State = { week: "", layer: "LAYER 1", target: 0, revenue: {}, th: 0 };
+    const calcL1LayerLabel = () => calcL1State.layer === "LAYER 2" ? "Layer 2" : "Layer 1";
     function calcL1Entries(c) { const list = calcL1State.revenue[c]; return Array.isArray(list) && list.length ? list : [0]; }
     function calcL1Rev(c) { return calcL1Entries(c).reduce((sum, v) => sum + (v || 0), 0); }
     function calcL1ThList(week) { return agentTiersForWeek(week).filter((t) => t > 0); }
@@ -2338,7 +2339,7 @@
     function calcL1Pct(v) { return `${num(v * 100, v * 100 % 1 ? 2 : 0)}%`; }
     function calcL1Compute() {
       const week = calcL1State.week;
-      const cats = Object.keys(schemaRatesFor(week, "LAYER 1"));
+      const cats = Object.keys(schemaRatesFor(week, calcL1State.layer));
       const tiers = agentTiersForWeek(week);
       const target = calcL1State.target;
       const total = cats.reduce((sum, c) => sum + calcL1Rev(c), 0);
@@ -2351,14 +2352,14 @@
       const usedTier = th ? thTier : tier;
       const lines = cats.map((c) => {
         const revenue = calcL1Rev(c);
-        const rate = schemaRateFor(c, usedTier, week, "LAYER 1");
+        const rate = schemaRateFor(c, usedTier, week, calcL1State.layer);
         return { category: c, revenue, rate, incentive: revenue * rate };
       });
       const incentive = lines.reduce((sum, l) => sum + l.incentive, 0);
       const atTier = (t) => {
         const goal = target * t;
         const scale = total ? goal / total : 0;
-        const value = cats.reduce((sum, c) => sum + calcL1Rev(c) * scale * schemaRateFor(c, t, week, "LAYER 1"), 0);
+        const value = cats.reduce((sum, c) => sum + calcL1Rev(c) * scale * schemaRateFor(c, t, week, calcL1State.layer), 0);
         return { tier: t, revenue: goal, incentive: value };
       };
       const tierRows = tiers.filter((t) => t > 0).map(atTier);
@@ -2385,7 +2386,7 @@
           ${kpi("Total Revenue", rupiah(r.total), `Target ${rupiah(r.target)}`)}
           ${kpi("Achievement", calcL1Pct(r.achievement), "Total revenue ÷ target")}
           ${kpi(r.th ? "Threshold dipakai" : "Tier", r.usedTier ? thLabel(r.usedTier) : "Di bawah TH 1", r.th ? `Dipilih manual · aktual ${r.tier ? thLabel(r.tier) : "di bawah TH 1"}` : r.thList.map((t, i) => `TH ${i + 1} = ${calcL1Pct(t)}`).join(" / "))}
-          ${kpi("Total Incentive", rupiah(r.incentive), `Week ${week} · Layer 1`)}
+          ${kpi("Total Incentive", rupiah(r.incentive), `Week ${week} · Agent ${calcL1LayerLabel()}`)}
         </section>
         <div class="note" style="margin:0 0 12px;padding:10px 12px;border:1px dashed #F2A33A;border-radius:8px;background:#FFF8EC">${nextNote}</div>
         <div class="table-wrap"><table><thead><tr><th>Produk (kategori schema)</th><th class="number">Revenue</th><th class="number">Rate ${r.usedTier ? thLabel(r.usedTier) : "tier 0%"}</th><th class="number">Incentive</th></tr></thead><tbody>
@@ -2400,17 +2401,20 @@
     function renderCalcL1() {
       if (!calcL1State.week || !CALC_L1_WEEKS.includes(calcL1State.week)) {
         calcL1State.week = CALC_L1_WEEKS[CALC_L1_WEEKS.length - 1];
-        calcL1State.target = targetForWeek(calcL1State.week, "LAYER 1");
+        calcL1State.target = targetForWeek(calcL1State.week, calcL1State.layer);
       }
       const week = calcL1State.week;
-      const cats = Object.keys(schemaRatesFor(week, "LAYER 1"));
+      const cats = Object.keys(schemaRatesFor(week, calcL1State.layer));
       const tbc = isTbcSchemaWeek(week);
       contentEl.innerHTML = `
         <section class="card">
-          <div class="section-title"><h2>Kalkulator Incentive Agent · Layer 1</h2><span class="note">Mengikuti schema rate mingguan agent Layer 1</span></div>
+          <div class="section-title"><h2>Kalkulator Incentive Agent · ${calcL1LayerLabel()}</h2><span class="note">Mengikuti schema rate mingguan agent ${calcL1LayerLabel()}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px">
             <label class="note" style="display:flex;flex-direction:column;gap:4px">Week schema
               <select id="calcL1Week">${[...CALC_L1_WEEKS].reverse().map((w) => `<option value="${w}"${w === week ? " selected" : ""}>Week ${w}</option>`).join("")}</select>
+            </label>
+            <label class="note" style="display:flex;flex-direction:column;gap:4px">Status agent
+              <select id="calcL1Layer"><option value="LAYER 1"${calcL1State.layer === "LAYER 1" ? " selected" : ""}>Layer 1</option><option value="LAYER 2"${calcL1State.layer === "LAYER 2" ? " selected" : ""}>Layer 2</option></select>
             </label>
             <label class="note" style="display:flex;flex-direction:column;gap:4px">Target agent (bisa diubah)
               <input id="calcL1Target" type="text" inputmode="numeric" value="${num(calcL1State.target)}" style="min-width:160px">
@@ -2426,14 +2430,20 @@
           <div class="note" style="margin-top:8px">Top up/upgrade "ke &lt;paket&gt;" dihitung sebagai paket setelah "ke" (ke Privat → BAON Elite). Achievement = total revenue ÷ target; rate setiap produk mengikuti tier achievement tersebut.</div>`}
         </section>
         <section class="card" id="calcL1Result">${calcL1ResultHtml()}</section>
-        ${tbc ? "" : `<section class="card"><div class="section-title"><h2>Schema rate Layer 1 · Week ${esc(week)}</h2></div>${schemaRateTable(schemaRatesFor(week, "LAYER 1"), agentTiersForWeek(week))}</section>`}`;
+        ${tbc ? "" : `<section class="card"><div class="section-title"><h2>Schema rate agent ${calcL1LayerLabel()} · Week ${esc(week)}</h2></div>${schemaRateTable(schemaRatesFor(week, calcL1State.layer), agentTiersForWeek(week))}</section>`}`;
       const resultEl = document.getElementById("calcL1Result");
       const thEl = document.getElementById("calcL1Th");
       const refresh = () => { resultEl.innerHTML = calcL1ResultHtml(); };
       thEl.addEventListener("change", () => { calcL1State.th = Number(thEl.value) || 0; refresh(); });
       document.getElementById("calcL1Week").addEventListener("change", (e) => {
         calcL1State.week = e.target.value;
-        calcL1State.target = targetForWeek(calcL1State.week, "LAYER 1");
+        calcL1State.target = targetForWeek(calcL1State.week, calcL1State.layer);
+        if (calcL1State.th > calcL1ThList(calcL1State.week).length) calcL1State.th = 0;
+        renderCalcL1();
+      });
+      document.getElementById("calcL1Layer").addEventListener("change", (e) => {
+        calcL1State.layer = e.target.value;
+        calcL1State.target = targetForWeek(calcL1State.week, calcL1State.layer);
         if (calcL1State.th > calcL1ThList(calcL1State.week).length) calcL1State.th = 0;
         renderCalcL1();
       });
