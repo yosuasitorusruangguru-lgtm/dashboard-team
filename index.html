@@ -495,6 +495,7 @@
       <button class="tab" data-view="extendBao">Extend BAO</button>
       <button class="tab" data-view="ruangbelajar">Ruangbelajar</button>
       <button class="tab" data-view="jadwalBac">Jadwal & Deeplink BAC26/27</button>
+      <button class="tab" data-view="jadwalBao">Jadwal Brain Academy Online</button>
     </nav>
     <section class="toolbar">
       <div class="filters">
@@ -1819,6 +1820,7 @@
       else if (activeView === "baoEarl") renderBaoEarl();
       else if (activeView === "extendBao") renderExtendBao();
       else if (activeView === "ruangbelajar") renderRuangbelajar();
+      else if (activeView === "jadwalBao") renderJadwalBao();
       else renderJadwalBac();
       statusEl.textContent = `Terakhir dimuat: ${new Date().toLocaleString("id-ID")} · sumber sales: RAW · sumber incentive: Incentive/Kalkulator`;
     }
@@ -2629,6 +2631,81 @@
         const incentive = priceTableIncentive(r);
         return `<tr><td>${esc(r.group)}</td><td>${esc(r.serial)}</td><td>${esc(r.packageName)}</td><td>${link ? `<a class="button" href="${esc(link)}" target="_blank" rel="noreferrer">Buka</a>` : ""}</td><td class="number">${rupiah(r.basePrice)}</td><td class="number">${esc(r.atlDiscountAfter)}</td><td class="number">${rupiah(r.atlPriceAfter)}</td><td class="number">${esc(r.btlDiscountAfter)}</td><td class="number">${rupiah(r.btlPriceAfter)}</td><td class="number">${r.cashback ? rupiah(r.cashback) : ""}</td><td class="number">${r.maxSispres ? rupiah(r.maxSispres) : ""}</td><td>${esc(r.bonus)}</td><td class="number">${incentive ? `${rupiah(incentive.value)} (${num(incentive.rate * 100, 2)}%)` : ""}</td></tr>`;
       }).join("") || `<tr><td colspan="13">Tidak ada data.</td></tr>`}</tbody></table></div>`;
+    }
+
+    // Jadwal Brain Academy Online TA 2026/2027 (dipindah dari PPT Jadwal-BAO.pptx per 12 Nov 2026, permintaan user 7 Des 2026)
+    const JADWAL_BAO_LEVELS = ["3–4 SD", "5 SD", "6 SD", "7–8 SMP", "9 SMP", "10–11 SMA", "12 SMA", "UTBK Gap Year"];
+    const JADWAL_BAO_DATA = {"3–4 SD": {"Regular": [["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "17.00", "18.00", "reg", "Reguler"]], "Premium": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Rabu", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"]], "Elite": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Senin", "18.30", "19.30", "elite", "Kelas Elite"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "18.30", "19.30", "elite", "Kelas Elite"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Rabu", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"]]}, "5 SD": {"Regular": [["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "17.00", "18.00", "reg", "Reguler"]], "Premium": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "reg", "Reguler"]], "Elite": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Senin", "18.30", "19.30", "elite", "Kelas Elite"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "18.30", "19.30", "elite", "Kelas Elite"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "reg", "Reguler"]]}, "6 SD": {"Regular": [["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "17.00", "18.00", "reg", "Reguler"]], "Premium": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "reg", "Reguler"]], "Elite": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Kamis", "17.00", "18.00", "reg", "Reguler"], ["Kamis", "18.30", "19.30", "elite", "Kelas Elite"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "reg", "Reguler"], ["Jumat", "18.30", "19.30", "elite", "Kelas Elite"]]}, "7–8 SMP": {"Regular": [["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Kamis", "18.30", "20.00", "reg", "Reguler"]], "Premium": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"]], "Elite": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Rabu", "17.00", "18.00", "elite", "Kelas Elite"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "elite", "Kelas Elite"]]}, "9 SMP": {"Regular": [["Senin", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Premium": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite": [["Senin", "16.00", "17.00", "skill", "Bahasa Mandarin"], ["Senin", "17.00", "18.00", "elite", "Kelas Elite"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "16.00", "17.00", "skill", "AI Creative Design"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "17.00", "18.00", "elite", "Kelas Elite"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]]}, "10–11 SMA": {"Regular": [["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Premium": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "17.00", "18.00", "elite", "Kelas Elite"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Kamis", "17.00", "18.00", "elite", "Kelas Elite"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]]}, "12 SMA": {"Regular": [["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Premium": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Rabu", "18.30", "19.30", "elite", "Kelas Elite"], ["Rabu", "19.30", "20.30", "elite", "Kelas Elite"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite Kedokteran": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Senin", "18.30", "20.00", "eliteDr", "Elite Kedokteran"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "eliteDr", "Elite Kedokteran"], ["Rabu", "16.30", "18.00", "eliteDr", "Elite Kedokteran"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Rabu", "18.30", "20.00", "eliteDr", "Elite Kedokteran"], ["Kamis", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]]}, "UTBK Gap Year": {"Regular": [["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Premium": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Kamis", "18.30", "19.30", "elite", "Kelas Elite"], ["Kamis", "19.30", "20.30", "elite", "Kelas Elite"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"]], "Elite Kedokteran": [["Senin", "17.00", "18.00", "skill", "AI Creative Design"], ["Senin", "18.30", "20.00", "reg", "Reguler"], ["Selasa", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "16.30", "18.00", "eliteDr", "Elite Kedokteran"], ["Rabu", "17.00", "18.00", "skill", "Bahasa Mandarin"], ["Rabu", "18.30", "20.00", "reg", "Reguler"], ["Rabu", "18.30", "20.00", "eliteDr", "Elite Kedokteran"], ["Kamis", "18.30", "20.00", "eliteDr", "Elite Kedokteran"], ["Jumat", "16.00", "17.00", "skill", "Entrepreneurship"], ["Jumat", "18.30", "20.00", "reg", "Reguler"], ["Jumat", "18.30", "20.00", "eliteDr", "Elite Kedokteran"]]}};
+    const JADWAL_BAO_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
+    const JADWAL_BAO_KIND = {
+      reg: { label: "Kelas Reguler", bg: "#0E5A63", fg: "#FFFFFF" },
+      skill: { label: "BAO Skill Up", bg: "#F2A33A", fg: "#13262D" },
+      elite: { label: "Kelas Elite", bg: "#0A3C43", fg: "#FFFFFF" },
+      eliteDr: { label: "Elite Kedokteran", bg: "#E2574C", fg: "#FFFFFF" }
+    };
+    const JADWAL_BAO_SUB = {
+      "3–4 SD": "Kurikulum Merdeka · kelas 3 SD dan 4 SD", "5 SD": "Kurikulum Merdeka", "6 SD": "Kurikulum Merdeka",
+      "7–8 SMP": "Kurikulum Merdeka · kelas 7 SMP dan 8 SMP", "9 SMP": "Kurikulum Merdeka",
+      "10–11 SMA": "Kurikulum Merdeka · kelas 10 SMA dan 11 SMA", "12 SMA": "12 SMA + SNBT / UM / Kedinasan (Kurikulum Merdeka)",
+      "UTBK Gap Year": "UTBK-SNBT + UM / Kedinasan"
+    };
+    const JADWAL_BAO_CHAMPIONS = [
+      ["Week 1 Desember", "Materi", "Bahasa Indonesia", "Bahasa Indonesia", "Matematika", "Matematika", "Penalaran Matematika", "Penalaran Umum"],
+      ["Week 2 Desember", "Materi", "Matematika", "Matematika", "Bahasa Indonesia", "Bahasa Indonesia", "Pengetahuan Kuantitatif", "Pemahaman Bacaan dan Menulis"]
+    ];
+    const jadwalBaoState = { level: "3–4 SD", plan: "Regular" };
+    function jadwalBaoBlockLabel(b) { return b[3] === "skill" ? `Skill Up: ${b[4]}` : b[4]; }
+    function renderJadwalBao() {
+      const levelData = JADWAL_BAO_DATA[jadwalBaoState.level];
+      if (!levelData[jadwalBaoState.plan]) jadwalBaoState.plan = "Regular";
+      const plan = jadwalBaoState.plan;
+      const blocks = levelData[plan];
+      const kindsUsed = Object.keys(JADWAL_BAO_KIND).filter((k) => blocks.some((b) => b[3] === k));
+      const btn = (active, attrs, text) => `<button class="button" type="button" ${attrs} style="${active ? "background:#0E5A63;color:#fff;border-color:#0E5A63" : ""}">${esc(text)}</button>`;
+      const dayCol = (day) => {
+        const items = blocks.filter((b) => b[0] === day).sort((a, b) => a[1].localeCompare(b[1]));
+        return `<div style="min-width:0">
+          <div style="background:#F3F7F7;border-radius:8px;padding:8px;text-align:center;font-weight:700;color:#0A3C43;margin-bottom:8px">${day}</div>
+          ${items.length ? items.map((b) => { const k = JADWAL_BAO_KIND[b[3]]; return `<div style="background:${k.bg};color:${k.fg};border-radius:8px;padding:10px;margin-bottom:8px"><div style="font-weight:700;font-size:15px">${b[1]}–${b[2]}</div><div style="font-size:13px">${esc(jadwalBaoBlockLabel(b))}</div></div>`; }).join("") : `<div class="note" style="text-align:center;font-style:italic;padding:10px 0">Tidak ada kelas</div>`}
+        </div>`;
+      };
+      const textSummary = JADWAL_BAO_DAYS.map((d) => { const xs = blocks.filter((b) => b[0] === d).sort((a, b) => a[1].localeCompare(b[1])); return xs.length ? `${d}: ${xs.map((b) => `${b[1]}–${b[2]} ${jadwalBaoBlockLabel(b)}`).join(", ")}` : `${d}: tidak ada kelas`; });
+      const plans = ["Regular", "Premium", "Elite", "Elite Kedokteran"];
+      const kinds = ["reg", "skill", "elite", "eliteDr"];
+      const has = { Regular: ["reg"], Premium: ["reg", "skill"], Elite: ["reg", "skill", "elite"], "Elite Kedokteran": ["reg", "skill", "eliteDr"] };
+      contentEl.innerHTML = `
+        <section class="card">
+          <div class="section-title"><h2>Jadwal Belajar Brain Academy Online · TA 2026/2027</h2><span class="note">Semua jam WIB · per jenjang dan per paket</span></div>
+          <div class="note" style="margin-bottom:6px">Jenjang</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${JADWAL_BAO_LEVELS.map((l) => btn(l === jadwalBaoState.level, `data-jb-level="${esc(l)}"`, l)).join("")}</div>
+          <div class="note" style="margin-bottom:6px">Paket</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(levelData).map((p) => btn(p === plan, `data-jb-plan="${esc(p)}"`, p)).join("")}</div>
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>${esc(jadwalBaoState.level)} · Paket ${esc(plan)}</h2><span class="note">${esc(JADWAL_BAO_SUB[jadwalBaoState.level] || "")}</span></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${JADWAL_BAO_DAYS.map(dayCol).join("")}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:8px">${kindsUsed.map((k) => `<span class="note" style="display:inline-flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:${JADWAL_BAO_KIND[k].bg};display:inline-block"></span>${JADWAL_BAO_KIND[k].label}</span>`).join("")}</div>
+          <div style="margin-top:12px;padding:10px 12px;border:1px dashed #9AB7B9;border-radius:8px;background:#FAFCFC">
+            <div class="note" style="margin-bottom:4px">Ringkasan untuk dikirim ke orang tua (blok & salin):</div>
+            <div style="user-select:all;line-height:1.6">Jadwal ${esc(jadwalBaoState.level)} paket ${esc(plan)} (WIB)<br>${textSummary.map(esc).join("<br>")}</div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>Setiap paket dapat kelas apa saja</h2></div>
+          <div class="table-wrap"><table><thead><tr><th>Paket</th>${kinds.map((k) => `<th style="text-align:center">${JADWAL_BAO_KIND[k].label}</th>`).join("")}</tr></thead><tbody>
+            ${plans.map((p) => `<tr><td><b>${p}</b></td>${kinds.map((k) => `<td style="text-align:center;font-weight:700;color:${has[p].includes(k) ? "#2E9C6A" : "#9AA8AC"}">${has[p].includes(k) ? "✓" : "–"}</td>`).join("")}</tr>`).join("")}
+          </tbody></table></div>
+          <div class="note" style="margin-top:8px">Elite Kedokteran hanya untuk 12 SMA dan UTBK Gap Year. Mata pelajaran BAO Skill Up berubah setiap semester. Saat menjelaskan ke customer, sebutkan hanya jadwal dari paket yang ditawarkan.</div>
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>Jadwal Champions</h2><span class="note">Tanggal & jam rilis H-7 sebelum sesi</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Periode</th><th>Pembahasan</th><th>6 SD</th><th>9 SMP</th><th>10 SMA</th><th>11 SMA</th><th>12 SMA</th><th>UTBK</th></tr></thead><tbody>
+            ${JADWAL_BAO_CHAMPIONS.map((r) => `<tr>${r.map((c, i) => `<td>${i === 0 ? `<b>${esc(c)}</b>` : esc(c)}</td>`).join("")}</tr>`).join("")}
+          </tbody></table></div>
+        </section>
+        <div class="note" style="margin:4px 0 16px">Sumber: Jadwal Belajar BA Online 2026/2027 (data PPT Jadwal BAO per 12 Nov 2026). Cek pengumuman terbaru sebelum menyebutkan ke customer, terutama untuk semester genap.</div>`;
+      contentEl.querySelectorAll("[data-jb-level]").forEach((el) => el.addEventListener("click", () => { jadwalBaoState.level = el.dataset.jbLevel; renderJadwalBao(); }));
+      contentEl.querySelectorAll("[data-jb-plan]").forEach((el) => el.addEventListener("click", () => { jadwalBaoState.plan = el.dataset.jbPlan; renderJadwalBao(); }));
     }
     function renderJadwalBac() {
       const q = searchFilter.value.trim().toLowerCase();
