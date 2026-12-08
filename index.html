@@ -2758,22 +2758,22 @@
         </section>`;
     }
     function combinedJadwalHargaBacRows() {
-      const scheduleByBranch = new Map(jadwalBacRows.map((row) => [String(row[0] || "").trim(), String(row[1] || "").trim()]));
+      const scheduleByBranch = new Map(jadwalBacRows.map((row) => [kontakBranchKey(row[0]), String(row[1] || "").trim()]));
       return hargaBacRows.map((row) => ({
         ...row,
         branchName: row.branch,
-        link: scheduleByBranch.get(row.branch) || "",
+        link: scheduleByBranch.get(kontakBranchKey(row.branch)) || "",
         kontak: kontakCabangMap.get(kontakBranchKey(row.branch)) || null
       }));
     }
     function combinedJadwalHargaBacTable(rows) {
-      return `<div class="table-wrap"><table><thead><tr><th>Branch Name</th><th>Link Jadwal</th><th>PIC Cabang</th><th>Student Advisor 1</th><th>Student Advisor 2</th><th>Tier</th><th>Branch + Grade</th><th>PKG Serial</th><th>Package Name</th><th>Deeplink</th><th class="number">Base Price</th><th class="number">Disc Lunas</th><th class="number">After Disc Lunas</th><th class="number">Cicilan 2x</th><th class="number">Cicilan 3x</th><th class="number">DP + Pelunasan</th></tr></thead><tbody>${rows.map((row) => {
+      return `<div class="table-wrap"><table><thead><tr><th>Branch Name</th><th>Link Jadwal</th><th>PIC Cabang</th><th>Student Advisor 1</th><th>Student Advisor 2</th><th>Tier</th><th>Branch + Grade</th><th>Package Name</th><th>Deeplink</th><th class="number">Base Price</th><th class="number">Disc Lunas</th><th class="number">After Disc Lunas</th><th class="number">Cicilan 2x</th><th class="number">Cicilan 3x</th><th class="number">DP + Pelunasan</th></tr></thead><tbody>${rows.map((row) => {
         const link = row.deeplink || (row.serial ? `https://bayar.ruangguru.com/packages-list?package_serial=${encodeURIComponent(row.serial)}&voucher_serial=` : "");
         const cicilan2 = [row.cicilan2Price1, row.cicilan2Price2].filter(Boolean).map(rupiah).join(" + ");
         const cicilan3 = [row.cicilan3Price1, row.cicilan3Price2, row.cicilan3Price3].filter(Boolean).map(rupiah).join(" + ");
         const dpPelunasan = [row.dpPelunasanDp, row.dpPelunasan].filter(Boolean).map(rupiah).join(" + ");
-        return `<tr><td>${esc(row.branchName)}</td><td>${row.link ? `<a class="button" href="${esc(row.link)}" target="_blank" rel="noreferrer">Buka</a>` : ""}</td><td>${kontakPersonHtml(row.kontak?.pic)}</td><td>${kontakPersonHtml(row.kontak?.sa1, true)}</td><td>${kontakPersonHtml(row.kontak?.sa2, true)}</td><td>${esc(row.tier)}</td><td>${esc(row.branchGrade)}</td><td>${esc(row.serial)}</td><td>${esc(row.packageName)}</td><td>${link ? `<a class="button" href="${esc(link)}" target="_blank" rel="noreferrer">Buka</a>` : ""}</td><td class="number">${rupiah(row.basePrice)}</td><td class="number">${esc(row.lunasDiscount)}</td><td class="number">${rupiah(row.lunasPrice)}</td><td class="number">${esc(cicilan2)}</td><td class="number">${esc(cicilan3)}</td><td class="number">${esc(dpPelunasan)}</td></tr>`;
-      }).join("") || `<tr><td colspan="16">Tidak ada data open.</td></tr>`}</tbody></table></div>`;
+        return `<tr><td>${esc(row.branchName)}</td><td>${row.link ? `<a class="button" href="${esc(row.link)}" target="_blank" rel="noreferrer">Buka</a>` : ""}</td><td>${kontakPersonHtml(row.kontak?.pic)}</td><td>${kontakPersonHtml(row.kontak?.sa1, true)}</td><td>${kontakPersonHtml(row.kontak?.sa2, true)}</td><td>${esc(row.tier)}</td><td>${esc(row.branchGrade)}</td><td>${esc(row.packageName)}</td><td>${link ? `<a class="button" href="${esc(link)}" target="_blank" rel="noreferrer">Buka</a>` : ""}</td><td class="number">${rupiah(row.basePrice)}</td><td class="number">${esc(row.lunasDiscount)}</td><td class="number">${rupiah(row.lunasPrice)}</td><td class="number">${esc(cicilan2)}</td><td class="number">${esc(cicilan3)}</td><td class="number">${esc(dpPelunasan)}</td></tr>`;
+      }).join("") || `<tr><td colspan="15">Tidak ada data open.</td></tr>`}</tbody></table></div>`;
     }
     function summaryAgentTable(rows) {
       rows.sort((a, b) => b.amount - a.amount);
