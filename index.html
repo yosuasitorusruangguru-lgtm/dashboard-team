@@ -493,6 +493,7 @@
       <button class="tab" data-view="calcL1">Kalkulator Incentive Agent</button>
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
       <button class="tab" data-view="extendBao">Extend BAO</button>
+      <button class="tab" data-view="extendRb">Extend Ruangbelajar</button>
       <button class="tab" data-view="ruangbelajar">Ruangbelajar</button>
       <button class="tab" data-view="jadwalBac">Jadwal & Deeplink BAC26/27</button>
       <button class="tab" data-view="jadwalBao">Jadwal Brain Academy Online</button>
@@ -560,6 +561,9 @@
     const EXTEND_BAO_SHEET_ID = "1D38Se_F6fKwpg6oF-sE43F5NGdQ11XX0TK5n7mK5HZM";
     const EXTEND_BAO_GID = "1376922334";
     const EXTEND_BAO_SHEET_NAME = "EXTEND NOV";
+    const EXTEND_RB_SHEET_ID = "1ZeuZ0SKwGvRoefhH56j8IFclPXxWn4AXv_yxKa7D8zc";
+    const EXTEND_RB_GID = "0";
+    const EXTEND_RB_SHEET_NAME = "Brief Harga Renewal RB AY 26/27";
     const EARLYBIRD_RUBEL_SHEET_ID = "1VRW9hVMTT9DQBkSz6SMJN_Kgb4p0EQnTF5FUCM-jxEk";
     const EARLYBIRD_RUBEL_GID = "1790329355";
     const EARLYBIRD_RUBEL_SHEET_NAME = "NEWSEMESTER (7 - 28 Des 26)";
@@ -605,6 +609,9 @@
     let extendBaoRows = [];
     let extendBaoNote = "";
     let extendBaoError = "";
+    let extendRbTableData = null;
+    let extendRbRows = [];
+    let extendRbError = "";
     let baoTopupTableData = null;
     let ruangbelajarTableData = null;
     let earlybirdRubelTableData = null;
@@ -1342,6 +1349,32 @@
       });
       return rows;
     }
+    // Brief Harga Renewal RB AY 26/27 (permintaan user 8 Des 2026): A deeplink, B serial, C durasi, D item (hidden, tidak ditampilkan), E nama, F base, G disc, H final BTL, I gimmick, J cashback (2 minggu pertama). Baris judul grup = hanya kolom E terisi.
+    function parseExtendRb(table) {
+      const rows = [];
+      const firstGroup = sheetHeaderGroup(table, 4, "Package Name");
+      if (firstGroup) rows.push({ serial: "", packageName: firstGroup, isGroup: true });
+      (table?.rows || []).forEach((row) => {
+        const serial = String(fmt(row, 1) || cell(row, 1) || "").trim();
+        const name = String(fmt(row, 4) || cell(row, 4) || "").trim();
+        if (!/^PKG-/i.test(serial)) {
+          if (name && !/^package name$/i.test(name)) rows.push({ serial: "", packageName: name, isGroup: true });
+          return;
+        }
+        rows.push({
+          deeplink: `https://bayar.ruangguru.com/packages-list?package_serial=${encodeURIComponent(serial)}&voucher_serial=`,
+          serial,
+          duration: String(fmt(row, 2) || cell(row, 2) || "").trim(),
+          packageName: name,
+          basePrice: priceCell(row, 5),
+          discount: String(fmt(row, 6) || cell(row, 6) || "").trim(),
+          finalPrice: priceCell(row, 7),
+          gimmick: String(fmt(row, 8) || cell(row, 8) || "").trim(),
+          cashback: priceCell(row, 9)
+        });
+      });
+      return rows;
+    }
     function parseBaoTopup(table) {
       const rows = [];
       (table.rows || []).forEach((row, index) => {
@@ -1854,6 +1887,7 @@
       else if (activeView === "calcL1") renderCalcL1();
       else if (activeView === "baoEarl") renderBaoEarl();
       else if (activeView === "extendBao") renderExtendBao();
+      else if (activeView === "extendRb") renderExtendRb();
       else if (activeView === "ruangbelajar") renderRuangbelajar();
       else if (activeView === "jadwalBao") renderJadwalBao();
       else renderJadwalBac();
@@ -2599,6 +2633,31 @@
           ${extendBaoTable(rows)}
         </section>`;
     }
+    function renderExtendRb() {
+      const q = searchFilter.value.trim().toLowerCase();
+      let currentGroup = "";
+      const withGroup = extendRbRows.map((r) => { if (!r.serial) currentGroup = r.packageName; return { ...r, group: currentGroup }; });
+      const matched = withGroup.filter((r) => r.serial && (!q || [r.group, r.serial, r.packageName, r.duration, r.gimmick].some((v) => String(v || "").toLowerCase().includes(q))));
+      const groups = new Set(matched.map((r) => r.group));
+      const rows = withGroup.filter((r) => r.serial ? matched.includes(r) : groups.has(r.packageName));
+      const lowest = matched.reduce((min, r) => r.finalPrice ? Math.min(min, r.finalPrice) : min, Infinity);
+      const money = (v) => v ? rupiah(v) : "-";
+      contentEl.innerHTML = `
+        <section class="kpis">
+          ${kpi("Package", num(matched.length), "Kolom hidden (Item) tidak ditampilkan")}
+          ${kpi("Final Price BTL Terendah", Number.isFinite(lowest) ? rupiah(lowest) : "-", "Sesuai filter")}
+          ${kpi("Group", num(groups.size), "Renewal 1 / 2 / 3 tahun")}
+          ${kpi("Sumber", "Renewal RB 26/27", EXTEND_RB_SHEET_NAME)}
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>Extend Ruangbelajar · ${esc(EXTEND_RB_SHEET_NAME)}</h2><a class="button" href="https://docs.google.com/spreadsheets/d/${EXTEND_RB_SHEET_ID}/edit?gid=${EXTEND_RB_GID}" target="_blank" rel="noreferrer">Buka Sheet</a></div>
+          ${extendRbError ? `<div class="note" style="color:#b42318">Gagal memuat sheet Extend Ruangbelajar: ${esc(extendRbError)}</div>` : ""}
+          <div class="table-wrap"><table><thead><tr><th>PKG Serial</th><th>Durasi</th><th>Package Name</th><th>Deeplink</th><th class="number">Base Price</th><th class="number">Discount</th><th class="number">Final Price BTL</th><th>Gimmick</th><th class="number">Cashback (2 minggu pertama)</th></tr></thead><tbody>${rows.map((r) => {
+            if (!r.serial) return `<tr><td colspan="9" class="price-group-row">${esc(r.packageName)}</td></tr>`;
+            return `<tr><td>${esc(r.serial)}</td><td>${esc(r.duration)}</td><td>${esc(r.packageName)}</td><td><a class="button" href="${esc(r.deeplink)}" target="_blank" rel="noreferrer">Buka</a></td><td class="number">${money(r.basePrice)}</td><td class="number">${esc(r.discount || "-")}</td><td class="number">${money(r.finalPrice)}</td><td>${esc(r.gimmick || "-")}</td><td class="number">${money(r.cashback)}</td></tr>`;
+          }).join("") || `<tr><td colspan="9">Tidak ada data.</td></tr>`}</tbody></table></div>
+        </section>`;
+    }
     function extendBaoTable(rows) {
       const money = (v) => v ? rupiah(v) : "-";
       return `<div class="table-wrap"><table><thead><tr><th>PKG Serial</th><th>Package Name</th><th>Deeplink</th><th>Active End Date</th><th class="number">Base Price</th><th class="number">BTL Disc After</th><th class="number">BTL Price After Disc</th><th>Extra Gimmick</th><th class="number">Cashback E-Wallet</th></tr></thead><tbody>${rows.map((r) => {
@@ -2803,7 +2862,7 @@
         errorEl.style.display = "none";
         statusEl.textContent = "Memuat RAW dan Incentive...";
         if (!rawTable || !incentiveTable || force) {
-          [rawTable, incentiveTable, calculatorTable, baoEarlTableData, baoTopupTableData, earlybirdRubelTableData, jadwalBacTableData, hargaBacTableData, universeTableData, presentationTableData, extendBaoTableData, kontakCabangTableData] = await Promise.all([
+          [rawTable, incentiveTable, calculatorTable, baoEarlTableData, baoTopupTableData, earlybirdRubelTableData, jadwalBacTableData, hargaBacTableData, universeTableData, presentationTableData, extendBaoTableData, kontakCabangTableData, extendRbTableData] = await Promise.all([
             loadJsonp("RAW"),
             loadJsonp("Incentive"),
             loadJsonp("Kalkulator Incentive"),
@@ -2815,7 +2874,8 @@
             loadJsonp("incentive", { sheetId: SHEET_ID, gid: "457299491", range: "BK:CJ" }),
             loadJsonp("QUERY!", { sheetId: PRESENTATION_SHEET_ID, gid: PRESENTATION_GID }),
             loadOptionalJsonp(EXTEND_BAO_SHEET_NAME, { sheetId: EXTEND_BAO_SHEET_ID, gid: EXTEND_BAO_GID }),
-            loadOptionalJsonp("Kontak cabang", { sheetId: JADWAL_BAC_SHEET_ID, gid: KONTAK_CABANG_GID })
+            loadOptionalJsonp("Kontak cabang", { sheetId: JADWAL_BAC_SHEET_ID, gid: KONTAK_CABANG_GID }),
+            loadOptionalJsonp(EXTEND_RB_SHEET_NAME, { sheetId: EXTEND_RB_SHEET_ID, gid: EXTEND_RB_GID })
           ]);
           rawRows = parseRaw(rawTable);
           incentiveRows = parseIncentive(incentiveTable);
@@ -2827,6 +2887,8 @@
           baoTopupRows = parseBaoTopup(baoTopupTableData);
           extendBaoRows = parseExtendBao(extendBaoTableData.table);
           extendBaoError = extendBaoTableData.error;
+          extendRbRows = parseExtendRb(extendRbTableData.table);
+          extendRbError = extendRbTableData.error;
           earlybirdRubelRows = parseEarlybirdRubel(earlybirdRubelTableData);
           const jadwalBacParsed = parseJadwalBac(jadwalBacTableData.table);
           jadwalBacHeaders = jadwalBacParsed.headers;
