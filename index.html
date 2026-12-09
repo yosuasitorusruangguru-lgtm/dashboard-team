@@ -2714,7 +2714,7 @@
       return `<span style="color:${color};font-weight:600;white-space:nowrap">${arrow} ${val}</span>`;
     }
     function uniqueKpiCmp(label, value, cmpHtml, note) {
-      return `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${cmpHtml}</div><div class="note">${esc(note)}</div></div>`;
+      return `<div class="card"><div class="label">${esc(label)}</div><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><div class="value">${esc(value)}</div><div style="font-size:15px">${cmpHtml}</div></div><div class="note">${esc(note)}</div></div>`;
     }
     function renderUniqueNumber() {
       if (!uniqueState.loaded) {
@@ -2775,10 +2775,10 @@
           </div>
         </section>
         <section class="kpis">
-          ${uniqueKpiCmp("Unique Number", num(sumUnique), `${uniqueDelta(sumUnique, prevSumUnique)} vs ${esc(prevLabel || "-")}`, `${num(tot.unique)} nomor berbeda (semua agent digabung)`)}
+          ${uniqueKpiCmp("Unique Number", num(sumUnique), uniqueDelta(sumUnique, prevSumUnique), `vs ${prevLabel || "-"} · ${num(tot.unique)} nomor berbeda (semua agent digabung)`)}
           ${kpi("Attempt", num(tot.attempt), `APL ${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}x per nomor`)}
-          ${uniqueKpiCmp("Answered", num(tot.resp.Answered), `${uniqueDelta(tot.resp.Answered, prevTot ? prevTot.resp.Answered : null)} vs ${esc(prevLabel || "-")}`, `Contacted rate ${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}`)}
-          ${uniqueKpiCmp("Avg Talk Time", uniqueHms(avgTalk), `${uniqueDelta(avgTalk, prevAvgTalk, "time")} vs ${esc(prevLabel || "-")}`, `Rata-rata per agent · ${num(agents.length)} agent (total ${uniqueHms(tot.talk)})`)}
+          ${uniqueKpiCmp("Answered", num(tot.resp.Answered), uniqueDelta(tot.resp.Answered, prevTot ? prevTot.resp.Answered : null), `vs ${prevLabel || "-"} · Contacted rate ${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}`)}
+          ${uniqueKpiCmp("Avg Talk Time", uniqueHms(avgTalk), uniqueDelta(avgTalk, prevAvgTalk, "time"), `vs ${prevLabel || "-"} · rata-rata per agent · ${num(agents.length)} agent (total ${uniqueHms(tot.talk)})`)}
         </section>
         ${prevScope ? (() => {
           const moves = per.map((r) => ({ agent: r.agent, d: r.unique - (pa(r, "unique") || 0), a: r.resp.Answered - (pa(r, "answered") || 0) }));
@@ -2799,7 +2799,7 @@
         <section class="card">
           <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak${prevScope ? ` · angka kecil = perubahan vs ${esc(prevLabel)}` : ""}</span></div>
           <div class="table-wrap"><table><thead><tr><th>Agent</th><th class="number">Attempt</th><th class="number">Unique Number</th><th class="number">Talk Time</th><th class="number">APL</th>${UNIQUE_RESPONSES.map((r) => `<th class="number">${r}</th>`).join("")}<th class="number">Contacted Rate</th></tr></thead><tbody>
-            ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b>${prevScope ? `<div style="font-size:11px">${uniqueDelta(r.unique, pa(r, "unique"))}</div>` : ""}</td><td class="number">${uniqueHms(r.talk)}${prevScope ? `<div style="font-size:11px">${uniqueDelta(r.talk, pa(r, "talk"), "time")}</div>` : ""}</td><td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}${k === "Answered" && prevScope ? `<div style="font-size:11px">${uniqueDelta(r.resp.Answered, pa(r, "answered"))}</div>` : ""}</td>`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length}">Tidak ada data.</td></tr>`}
+            ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b>${prevScope ? `<span style="font-size:11px;margin-left:6px">${uniqueDelta(r.unique, pa(r, "unique"))}</span>` : ""}</td><td class="number">${uniqueHms(r.talk)}${prevScope ? `<span style="font-size:11px;margin-left:6px">${uniqueDelta(r.talk, pa(r, "talk"), "time")}</span>` : ""}</td><td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}${k === "Answered" && prevScope ? `<span style="font-size:11px;margin-left:6px">${uniqueDelta(r.resp.Answered, pa(r, "answered"))}</span>` : ""}</td>`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length}">Tidak ada data.</td></tr>`}
             <tr><td><b>Total</b></td><td class="number"><b>${num(tot.attempt)}</b></td><td class="number"><b>${num(sumUnique)}</b></td><td class="number"><b>${uniqueHms(avgTalk)}</b><div class="note">avg/agent</div></td><td class="number"><b>${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}</b></td>${UNIQUE_RESPONSES.map((k) => `<td class="number"><b>${num(tot.resp[k])}</b></td>`).join("")}<td class="number"><b>${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}</b></td></tr>
           </tbody></table></div>
           <div class="note" style="margin-top:8px">Unique Number per agent = jumlah nomor berbeda yang ditelepon agent itu${daily ? " di tanggal ini" : " selama week ini (nomor yang ditelepon di beberapa hari dihitung 1x)"}. Total = jumlah unique per agent; Talk Time di baris Total = rata-rata per agent. APL = Attempt ÷ Unique. Contacted Rate = Answered ÷ Unique.</div>
