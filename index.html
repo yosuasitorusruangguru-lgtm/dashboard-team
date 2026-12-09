@@ -2708,11 +2708,10 @@
     function uniqueDelta(cur, prev, kind = "num") {
       if (prev === null || prev === undefined) return `<span class="note">tidak ada pembanding</span>`;
       const d = cur - prev;
-      const pctTxt = prev ? ` (${d >= 0 ? "+" : ""}${(d / prev * 100).toFixed(1).replace(".", ",")}%)` : "";
-      const val = kind === "time" ? `${d < 0 ? "-" : "+"}${uniqueHms(Math.abs(d))}` : `${d >= 0 ? "+" : ""}${num(d)}`;
+      const val = kind === "time" ? uniqueHms(Math.abs(d)) : num(Math.abs(d));
       const color = d > 0 ? "#1f8a5b" : d < 0 ? "#c2412d" : "#6b7c82";
       const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "=";
-      return `<span style="color:${color};font-weight:600;white-space:nowrap">${arrow} ${val}${pctTxt}</span>`;
+      return `<span style="color:${color};font-weight:600;white-space:nowrap">${arrow} ${val}</span>`;
     }
     function uniqueKpiCmp(label, value, cmpHtml, note) {
       return `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${cmpHtml}</div><div class="note">${esc(note)}</div></div>`;
@@ -2792,8 +2791,8 @@
               <li><b>Unique Number</b> ${word(sumUnique, prevSumUnique)} dari ${num(prevSumUnique)} menjadi <b>${num(sumUnique)}</b> ${uniqueDelta(sumUnique, prevSumUnique)}.</li>
               <li><b>Answered</b> ${word(tot.resp.Answered, prevTot.resp.Answered)} dari ${num(prevTot.resp.Answered)} menjadi <b>${num(tot.resp.Answered)}</b> ${uniqueDelta(tot.resp.Answered, prevTot.resp.Answered)}.</li>
               <li><b>Avg Talk Time</b> per agent ${word(avgTalk, prevAvgTalk)} dari ${uniqueHms(prevAvgTalk)} menjadi <b>${uniqueHms(avgTalk)}</b> ${uniqueDelta(avgTalk, prevAvgTalk, "time")}.</li>
-              ${up.length ? `<li>Unique number naik paling banyak: ${up.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#1f8a5b">+${num(m.d)}</span>`).join(", ")}.</li>` : ""}
-              ${down.length ? `<li>Unique number turun paling banyak: ${down.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#c2412d">${num(m.d)}</span>`).join(", ")}.</li>` : ""}
+              ${up.length ? `<li>Unique number naik paling banyak: ${up.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#1f8a5b;font-weight:600">▲ ${num(m.d)}</span>`).join(", ")}.</li>` : ""}
+              ${down.length ? `<li>Unique number turun paling banyak: ${down.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#c2412d;font-weight:600">▼ ${num(Math.abs(m.d))}</span>`).join(", ")}.</li>` : ""}
             </ul>
             <div class="note" style="margin-top:6px">${daily ? "Pembanding = hari kerja sebelumnya yang ada datanya." : "Pembanding = week sebelumnya; kalau week ini belum lengkap, week sebelumnya dihitung pada hari yang sama supaya adil."}</div></section>`;
         })() : ""}
