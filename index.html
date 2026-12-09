@@ -494,6 +494,7 @@
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
       <button class="tab" data-view="extendBao">Extend BAO</button>
       <button class="tab" data-view="extendRb">Extend Ruangbelajar</button>
+      <button class="tab" data-view="uniqueNumber">Unique Number</button>
       <button class="tab" data-view="ruangbelajar">Ruangbelajar</button>
       <button class="tab" data-view="jadwalBac">Jadwal & Deeplink BAC26/27</button>
       <button class="tab" data-view="jadwalBao">Jadwal Brain Academy Online</button>
@@ -1091,7 +1092,7 @@
         const script = document.createElement("script");
         const sheetId = options.sheetId || SHEET_ID;
         const sourceParam = options.gid ? `gid=${encodeURIComponent(options.gid)}` : `sheet=${encodeURIComponent(sheet)}`;
-        const rangeParam = options.range ? `&range=${encodeURIComponent(options.range)}` : "";
+        const rangeParam = (options.range ? `&range=${encodeURIComponent(options.range)}` : "") + (options.query ? `&tq=${encodeURIComponent(options.query)}` : "");
         window[cb] = (res) => {
           delete window[cb];
           script.remove();
@@ -1888,6 +1889,7 @@
       else if (activeView === "baoEarl") renderBaoEarl();
       else if (activeView === "extendBao") renderExtendBao();
       else if (activeView === "extendRb") renderExtendRb();
+      else if (activeView === "uniqueNumber") renderUniqueNumber();
       else if (activeView === "ruangbelajar") renderRuangbelajar();
       else if (activeView === "jadwalBao") renderJadwalBao();
       else renderJadwalBac();
@@ -2632,6 +2634,138 @@
           ${extendBaoNote ? `<div class="note" style="margin:6px 0 10px;padding:10px 12px;border:1px dashed #F2A33A;border-radius:8px;background:#FFF8EC">${esc(extendBaoNote)}</div>` : ""}
           ${extendBaoTable(rows)}
         </section>`;
+    }
+
+    // Unique Number (permintaan user 9 Des 2026): sumber sheet "Saas" di spreadsheet NEW Call Tracker (dimuat saat tab dibuka).
+    // Definisi mengikuti sheet "unique WEEK": Attempt = jumlah baris, Unique = jumlah nomor berbeda, Talk Time = total durasi,
+    // APL = Attempt ÷ Unique, Contacted Rate = Answered ÷ Unique. Nomor dinormalisasi (0/62 di depan dianggap sama).
+    const UNIQUE_SHEET_ID = "1GZHVNtGOstNqbcBKtgHj_xs7NJ5Dm82u8wrCz-WYDR0";
+    const UNIQUE_GID = "1638782644";
+    const UNIQUE_RESPONSES = ["Answered", "Busy Line", "Canceled", "Ringing No Answer", "Error"];
+    const uniqueState = { loaded: false, loading: false, error: "", rows: [], mode: "daily", date: "", week: "", loadedAt: null };
+    const UNIQUE_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6, agu: 7, ags: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11 };
+    function uniqueParseDate(v) {
+      if (v instanceof Date) return v;
+      const text = String(v || "").trim();
+      let m = text.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+      if (m && UNIQUE_MONTHS[m[2].toLowerCase()] !== undefined) return new Date(Number(m[3]), UNIQUE_MONTHS[m[2].toLowerCase()], Number(m[1]));
+      m = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      m = text.match(/^Date\((\d+),(\d+),(\d+)/);
+      if (m) return new Date(Number(m[1]), Number(m[2]), Number(m[3]));
+      return null;
+    }
+    function uniqueDuration(v) {
+      if (Array.isArray(v)) return (v[0] || 0) * 3600 + (v[1] || 0) * 60 + (v[2] || 0);
+      const p = String(v || "").trim().split(":").map(Number);
+      if (p.length === 3 && p.every((x) => !Number.isNaN(x))) return p[0] * 3600 + p[1] * 60 + p[2];
+      return 0;
+    }
+    function uniqueIsoWeek(d) {
+      const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const day = t.getUTCDay() || 7;
+      t.setUTCDate(t.getUTCDate() + 4 - day);
+      const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+      return Math.ceil(((t - y0) / 86400000 + 1) / 7);
+    }
+    const uniqueDayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const uniqueDayLabel = (key) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" }); };
+    function uniquePhone(v) { let p = String(v || "").replace(/\D/g, ""); if (p.startsWith("62")) p = p.slice(2); if (p.startsWith("0")) p = p.slice(1); return p; }
+    function uniqueHms(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.round(sec % 60); return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`; }
+    async function loadUniqueData() {
+      uniqueState.loading = true; uniqueState.error = "";
+      try {
+        const table = await loadJsonp("Saas", { sheetId: UNIQUE_SHEET_ID, gid: UNIQUE_GID, query: "select F,G,I,J,K where G is not null" });
+        const out = [];
+        (table.rows || []).forEach((row) => {
+          const c = row.c || [];
+          const val = (i) => c[i] ? (c[i].v !== null && c[i].v !== undefined ? c[i].v : c[i].f) : "";
+          const fmtv = (i) => c[i] ? (c[i].f || c[i].v) : "";
+          const date = uniqueParseDate(fmtv(0)) || uniqueParseDate(val(0));
+          const agent = String(val(1) || "").trim();
+          const phone = uniquePhone(fmtv(2) || val(2));
+          if (!date || !agent || agent === "Agent's Name" || !phone) return;
+          const dayKey = uniqueDayKey(date);
+          out.push({ day: dayKey, week: String(uniqueIsoWeek(date)), agent, phone, response: String(val(3) || "").trim(), duration: uniqueDuration((c[4] && c[4].f) || val(4)) });
+        });
+        uniqueState.rows = out;
+        uniqueState.loaded = true;
+        uniqueState.loadedAt = new Date();
+      } catch (err) {
+        uniqueState.error = err.message || "Gagal memuat sheet Saas";
+      }
+      uniqueState.loading = false;
+      if (activeView === "uniqueNumber") renderUniqueNumber();
+    }
+    function uniqueStats(rows) {
+      const phones = new Set(rows.map((r) => r.phone));
+      const resp = Object.fromEntries(UNIQUE_RESPONSES.map((k) => [k, 0]));
+      rows.forEach((r) => { if (resp[r.response] !== undefined) resp[r.response] += 1; });
+      const talk = rows.reduce((s, r) => s + r.duration, 0);
+      const answeredPhones = new Set(rows.filter((r) => r.response === "Answered").map((r) => r.phone));
+      return { attempt: rows.length, unique: phones.size, talk, resp, apl: phones.size ? rows.length / phones.size : 0, contacted: phones.size ? resp.Answered / phones.size : 0, uniqueAnswered: answeredPhones.size };
+    }
+    function renderUniqueNumber() {
+      if (!uniqueState.loaded) {
+        contentEl.innerHTML = `<section class="card"><div class="section-title"><h2>Unique Number</h2></div><div class="note">${uniqueState.error ? `<span style="color:#b42318">Gagal memuat sheet Saas: ${esc(uniqueState.error)}</span> <button class="button" id="uniqueReload" type="button">Coba lagi</button>` : "Memuat data telepon dari sheet Saas… (±20 ribu baris, beberapa detik)"}</div></section>`;
+        document.getElementById("uniqueReload")?.addEventListener("click", () => { loadUniqueData(); renderUniqueNumber(); });
+        if (!uniqueState.loading && !uniqueState.error) loadUniqueData();
+        return;
+      }
+      const all = uniqueState.rows;
+      const days = [...new Set(all.map((r) => r.day))].sort().reverse();
+      const weeks = [...new Set(all.map((r) => r.week))].sort((a, b) => Number(b) - Number(a));
+      if (!days.includes(uniqueState.date)) uniqueState.date = days[0] || "";
+      if (!weeks.includes(uniqueState.week)) uniqueState.week = weeks[0] || "";
+      const daily = uniqueState.mode === "daily";
+      const q = searchFilter.value.trim().toLowerCase();
+      const scope = all.filter((r) => (daily ? r.day === uniqueState.date : r.week === uniqueState.week) && (!q || r.agent.toLowerCase().includes(q)));
+      const agents = [...new Set(scope.map((r) => r.agent))].sort((a, b) => a.localeCompare(b));
+      const per = agents.map((a) => ({ agent: a, ...uniqueStats(scope.filter((r) => r.agent === a)) })).sort((a, b) => b.unique - a.unique);
+      const tot = uniqueStats(scope);
+      const sumUnique = per.reduce((s, r) => s + r.unique, 0);
+      const pct = (v) => `${(v * 100).toFixed(2)}%`;
+      const btn = (active, attrs, text) => `<button class="button" type="button" ${attrs} style="${active ? "background:#0E5A63;color:#fff;border-color:#0E5A63" : ""}">${esc(text)}</button>`;
+      const weekDays = daily ? [] : [...new Set(scope.map((r) => r.day))].sort();
+      const periodLabel = daily ? uniqueDayLabel(uniqueState.date) : `Week ${uniqueState.week}`;
+      contentEl.innerHTML = `
+        <section class="card">
+          <div class="section-title"><h2>Unique Number · ${esc(periodLabel)}</h2><span class="note">Sumber: sheet Saas (NEW Call Tracker) · dimuat ${uniqueState.loadedAt ? uniqueState.loadedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+            <div style="display:flex;gap:6px">${btn(daily, 'data-uq-mode="daily"', "Daily")}${btn(!daily, 'data-uq-mode="weekly"', "Weekly")}</div>
+            ${daily
+              ? `<label class="note" style="display:flex;flex-direction:column;gap:4px">Tanggal<select id="uqDate">${days.map((d) => `<option value="${d}"${d === uniqueState.date ? " selected" : ""}>${esc(uniqueDayLabel(d))}</option>`).join("")}</select></label>`
+              : `<label class="note" style="display:flex;flex-direction:column;gap:4px">Week<select id="uqWeek">${weeks.map((w) => `<option value="${w}"${w === uniqueState.week ? " selected" : ""}>Week ${w}</option>`).join("")}</select></label>`}
+            <button class="button" id="uniqueReload" type="button">Muat ulang data</button>
+            <a class="button" href="https://docs.google.com/spreadsheets/d/${UNIQUE_SHEET_ID}/edit?gid=${UNIQUE_GID}" target="_blank" rel="noreferrer">Buka Sheet</a>
+          </div>
+        </section>
+        <section class="kpis">
+          ${kpi("Unique Number", num(sumUnique), `${num(tot.unique)} nomor berbeda (semua agent digabung)`)}
+          ${kpi("Attempt", num(tot.attempt), `APL ${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}x per nomor`)}
+          ${kpi("Answered", num(tot.resp.Answered), `Contacted rate ${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}`)}
+          ${kpi("Talk Time", uniqueHms(tot.talk), `${num(agents.length)} agent`)}
+        </section>
+        <section class="card">
+          <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Agent</th><th class="number">Attempt</th><th class="number">Unique Number</th><th class="number">Talk Time</th><th class="number">APL</th>${UNIQUE_RESPONSES.map((r) => `<th class="number">${r}</th>`).join("")}<th class="number">Contacted Rate</th></tr></thead><tbody>
+            ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b></td><td class="number">${uniqueHms(r.talk)}</td><td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}</td>`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length}">Tidak ada data.</td></tr>`}
+            <tr><td><b>Total</b></td><td class="number"><b>${num(tot.attempt)}</b></td><td class="number"><b>${num(sumUnique)}</b></td><td class="number"><b>${uniqueHms(tot.talk)}</b></td><td class="number"><b>${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}</b></td>${UNIQUE_RESPONSES.map((k) => `<td class="number"><b>${num(tot.resp[k])}</b></td>`).join("")}<td class="number"><b>${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}</b></td></tr>
+          </tbody></table></div>
+          <div class="note" style="margin-top:8px">Unique Number per agent = jumlah nomor berbeda yang ditelepon agent itu${daily ? " di tanggal ini" : " selama week ini (nomor yang ditelepon di beberapa hari dihitung 1x)"}. Total = jumlah unique per agent. APL = Attempt ÷ Unique. Contacted Rate = Answered ÷ Unique.</div>
+        </section>
+        ${daily ? "" : `<section class="card">
+          <div class="section-title"><h2>Unique Number harian · Week ${esc(uniqueState.week)}</h2></div>
+          <div class="table-wrap"><table><thead><tr><th>Agent</th>${weekDays.map((d) => `<th class="number">${esc(uniqueDayLabel(d))}</th>`).join("")}<th class="number">Rata-rata / hari</th></tr></thead><tbody>
+            ${per.map((r) => { const vals = weekDays.map((d) => new Set(scope.filter((x) => x.agent === r.agent && x.day === d).map((x) => x.phone)).size); const active = vals.filter((v) => v > 0); return `<tr><td>${esc(r.agent)}</td>${vals.map((v) => `<td class="number">${v ? num(v) : "-"}</td>`).join("")}<td class="number">${num(active.length ? active.reduce((s, v) => s + v, 0) / active.length : 0, 1)}</td></tr>`; }).join("")}
+            <tr><td><b>Total</b></td>${weekDays.map((d) => { const v = agents.reduce((s, a) => s + new Set(scope.filter((x) => x.agent === a && x.day === d).map((x) => x.phone)).size, 0); return `<td class="number"><b>${num(v)}</b></td>`; }).join("")}<td></td></tr>
+          </tbody></table></div>
+          <div class="note" style="margin-top:8px">Rata-rata dihitung dari hari agent aktif menelepon.</div>
+        </section>`}`;
+      contentEl.querySelectorAll("[data-uq-mode]").forEach((el) => el.addEventListener("click", () => { uniqueState.mode = el.dataset.uqMode; renderUniqueNumber(); }));
+      document.getElementById("uqDate")?.addEventListener("change", (e) => { uniqueState.date = e.target.value; renderUniqueNumber(); });
+      document.getElementById("uqWeek")?.addEventListener("change", (e) => { uniqueState.week = e.target.value; renderUniqueNumber(); });
+      document.getElementById("uniqueReload").addEventListener("click", () => { uniqueState.loaded = false; uniqueState.rows = []; renderUniqueNumber(); });
     }
     function renderExtendRb() {
       const q = searchFilter.value.trim().toLowerCase();
