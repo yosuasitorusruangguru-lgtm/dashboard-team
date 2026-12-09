@@ -476,6 +476,7 @@
       border-left: 6px solid #F2A33A;
     }
     td.uq-d, th.uq-d { text-align: left; font-size: 12px; padding-left: 4px; white-space: nowrap; width: 1%; }
+  .uq-table th:not(:first-child), .uq-table td:not(:first-child) { text-align: center; }
   </style>
 </head>
 <body>
@@ -2799,7 +2800,7 @@
         })() : ""}
         <section class="card">
           <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak${prevScope ? ` · kolom ± = selisih vs ${esc(prevLabel)}` : ""}</span></div>
-          <div class="table-wrap"><table><thead><tr><th>Agent</th><th class="number">Attempt</th><th class="number">Unique Number</th>${prevScope ? `<th class="uq-d">±</th>` : ""}<th class="number">Talk Time</th>${prevScope ? `<th class="uq-d">±</th>` : ""}<th class="number">APL</th>${UNIQUE_RESPONSES.map((r) => `<th class="number">${r}</th>${r === "Answered" && prevScope ? `<th class="uq-d">±</th>` : ""}`).join("")}<th class="number">Contacted Rate</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="uq-table"><thead><tr><th>Agent</th><th class="number">Attempt</th><th class="number">Unique Number</th>${prevScope ? `<th class="uq-d">±</th>` : ""}<th class="number">Talk Time</th>${prevScope ? `<th class="uq-d">±</th>` : ""}<th class="number">APL</th>${UNIQUE_RESPONSES.map((r) => `<th class="number">${r}</th>${r === "Answered" && prevScope ? `<th class="uq-d">±</th>` : ""}`).join("")}<th class="number">Contacted Rate</th></tr></thead><tbody>
             ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b></td>${prevScope ? `<td class="uq-d">${uniqueDelta(r.unique, pa(r, "unique"))}</td>` : ""}<td class="number">${uniqueHms(r.talk)}</td>${prevScope ? `<td class="uq-d">${uniqueDelta(r.talk, pa(r, "talk"), "time")}</td>` : ""}<td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}</td>${k === "Answered" && prevScope ? `<td class="uq-d">${uniqueDelta(r.resp.Answered, pa(r, "answered"))}</td>` : ""}`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length + (prevScope ? 3 : 0)}">Tidak ada data.</td></tr>`}
             <tr><td><b>Total</b></td><td class="number"><b>${num(tot.attempt)}</b></td><td class="number"><b>${num(sumUnique)}</b></td>${prevScope ? `<td class="uq-d">${uniqueDelta(sumUnique, prevSumUnique)}</td>` : ""}<td class="number"><b>${uniqueHms(avgTalk)}</b><div class="note">avg/agent</div></td>${prevScope ? `<td class="uq-d">${uniqueDelta(avgTalk, prevAvgTalk, "time")}</td>` : ""}<td class="number"><b>${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}</b></td>${UNIQUE_RESPONSES.map((k) => `<td class="number"><b>${num(tot.resp[k])}</b></td>${k === "Answered" && prevScope ? `<td class="uq-d">${uniqueDelta(tot.resp.Answered, prevTot.resp.Answered)}</td>` : ""}`).join("")}<td class="number"><b>${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}</b></td></tr>
           </tbody></table></div>
