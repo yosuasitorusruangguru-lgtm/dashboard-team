@@ -2773,7 +2773,6 @@
               ? `<label class="note" style="display:flex;flex-direction:column;gap:4px">Tanggal<select id="uqDate">${days.map((d) => `<option value="${d}"${d === uniqueState.date ? " selected" : ""}>${esc(uniqueDayLabel(d))}</option>`).join("")}</select></label>`
               : `<label class="note" style="display:flex;flex-direction:column;gap:4px">Week<select id="uqWeek">${weeks.map((w) => `<option value="${w}"${w === uniqueState.week ? " selected" : ""}>Week ${w}</option>`).join("")}</select></label>`}
             <button class="button" id="uniqueReload" type="button">Muat ulang data</button>
-            <a class="button" href="https://docs.google.com/spreadsheets/d/${UNIQUE_SHEET_ID}/edit?gid=${UNIQUE_GID}" target="_blank" rel="noreferrer">Buka Sheet</a>
           </div>
         </section>
         <section class="kpis">
