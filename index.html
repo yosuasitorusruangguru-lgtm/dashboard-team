@@ -2705,6 +2705,18 @@
       const answeredPhones = new Set(rows.filter((r) => r.response === "Answered").map((r) => r.phone));
       return { attempt: rows.length, unique: phones.size, talk, resp, apl: phones.size ? rows.length / phones.size : 0, contacted: phones.size ? resp.Answered / phones.size : 0, uniqueAnswered: answeredPhones.size };
     }
+    function uniqueDelta(cur, prev, kind = "num") {
+      if (prev === null || prev === undefined) return `<span class="note">tidak ada pembanding</span>`;
+      const d = cur - prev;
+      const pctTxt = prev ? ` (${d >= 0 ? "+" : ""}${(d / prev * 100).toFixed(1).replace(".", ",")}%)` : "";
+      const val = kind === "time" ? `${d < 0 ? "-" : "+"}${uniqueHms(Math.abs(d))}` : `${d >= 0 ? "+" : ""}${num(d)}`;
+      const color = d > 0 ? "#1f8a5b" : d < 0 ? "#c2412d" : "#6b7c82";
+      const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "=";
+      return `<span style="color:${color};font-weight:600;white-space:nowrap">${arrow} ${val}${pctTxt}</span>`;
+    }
+    function uniqueKpiCmp(label, value, cmpHtml, note) {
+      return `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${cmpHtml}</div><div class="note">${esc(note)}</div></div>`;
+    }
     function renderUniqueNumber() {
       if (!uniqueState.loaded) {
         contentEl.innerHTML = `<section class="card"><div class="section-title"><h2>Unique Number</h2></div><div class="note">${uniqueState.error ? `<span style="color:#b42318">Gagal memuat sheet Saas: ${esc(uniqueState.error)}</span> <button class="button" id="uniqueReload" type="button">Coba lagi</button>` : "Memuat data telepon dari sheet Saas… (±20 ribu baris, beberapa detik)"}</div></section>`;
@@ -2723,6 +2735,29 @@
       const agents = [...new Set(scope.map((r) => r.agent))].sort((a, b) => a.localeCompare(b));
       const per = agents.map((a) => ({ agent: a, ...uniqueStats(scope.filter((r) => r.agent === a)) })).sort((a, b) => b.unique - a.unique);
       const tot = uniqueStats(scope);
+      // Pembanding: daily = hari kerja sebelumnya yang ada datanya; weekly = week sebelumnya pada hari yang sama (apple-to-apple bila week berjalan belum lengkap)
+      let prevScope = null, prevLabel = "";
+      const inQ = (r) => !q || r.agent.toLowerCase().includes(q);
+      if (daily) {
+        const prevDay = days.find((d) => d < uniqueState.date);
+        if (prevDay) { prevScope = all.filter((r) => r.day === prevDay && inQ(r)); prevLabel = uniqueDayLabel(prevDay); }
+      } else {
+        const prevWeek = weeks.find((w) => Number(w) < Number(uniqueState.week));
+        if (prevWeek) {
+          const dow = (key) => { const [y, m, d] = key.split("-").map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; };
+          const maxDow = Math.max(...scope.map((r) => dow(r.day)), -1);
+          const prevDays = [...new Set(all.filter((r) => r.week === prevWeek).map((r) => r.day))];
+          const partial = prevDays.some((d) => dow(d) > maxDow);
+          prevScope = all.filter((r) => r.week === prevWeek && dow(r.day) <= maxDow && inQ(r));
+          prevLabel = `Week ${prevWeek}${partial ? ` (hari yang sama: s.d. ${["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][maxDow]})` : ""}`;
+        }
+      }
+      const prevPer = new Map();
+      if (prevScope) [...new Set(prevScope.map((r) => r.agent))].forEach((a) => prevPer.set(a, uniqueStats(prevScope.filter((r) => r.agent === a))));
+      const prevSumUnique = prevScope ? [...prevPer.values()].reduce((s, r) => s + r.unique, 0) : null;
+      const prevTot = prevScope ? uniqueStats(prevScope) : null;
+      const prevAvgTalk = prevScope ? (prevPer.size ? prevTot.talk / prevPer.size : 0) : null;
+      const pa = (r, key) => prevScope ? (prevPer.get(r.agent) ? (key === "answered" ? prevPer.get(r.agent).resp.Answered : prevPer.get(r.agent)[key]) : 0) : null;
       const sumUnique = per.reduce((s, r) => s + r.unique, 0);
       const avgTalk = per.length ? tot.talk / per.length : 0;
       const pct = (v) => `${(v * 100).toFixed(2)}%`;
@@ -2742,15 +2777,31 @@
           </div>
         </section>
         <section class="kpis">
-          ${kpi("Unique Number", num(sumUnique), `${num(tot.unique)} nomor berbeda (semua agent digabung)`)}
+          ${uniqueKpiCmp("Unique Number", num(sumUnique), `${uniqueDelta(sumUnique, prevSumUnique)} vs ${esc(prevLabel || "-")}`, `${num(tot.unique)} nomor berbeda (semua agent digabung)`)}
           ${kpi("Attempt", num(tot.attempt), `APL ${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}x per nomor`)}
-          ${kpi("Answered", num(tot.resp.Answered), `Contacted rate ${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}`)}
-          ${kpi("Avg Talk Time", uniqueHms(avgTalk), `Rata-rata per agent · ${num(agents.length)} agent (total ${uniqueHms(tot.talk)})`)}
+          ${uniqueKpiCmp("Answered", num(tot.resp.Answered), `${uniqueDelta(tot.resp.Answered, prevTot ? prevTot.resp.Answered : null)} vs ${esc(prevLabel || "-")}`, `Contacted rate ${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}`)}
+          ${uniqueKpiCmp("Avg Talk Time", uniqueHms(avgTalk), `${uniqueDelta(avgTalk, prevAvgTalk, "time")} vs ${esc(prevLabel || "-")}`, `Rata-rata per agent · ${num(agents.length)} agent (total ${uniqueHms(tot.talk)})`)}
         </section>
+        ${prevScope ? (() => {
+          const moves = per.map((r) => ({ agent: r.agent, d: r.unique - (pa(r, "unique") || 0), a: r.resp.Answered - (pa(r, "answered") || 0) }));
+          const up = [...moves].filter((m) => m.d > 0).sort((x, y) => y.d - x.d).slice(0, 3);
+          const down = [...moves].filter((m) => m.d < 0).sort((x, y) => x.d - y.d).slice(0, 3);
+          const word = (cur, prev) => cur > prev ? "naik" : cur < prev ? "turun" : "sama";
+          const pctW = (cur, prev) => prev ? ` (${((cur - prev) / prev * 100).toFixed(1).replace(".", ",")}%)` : "";
+          return `<section class="card"><div class="section-title"><h2>Keterangan · ${esc(periodLabel)} vs ${esc(prevLabel)}</h2></div>
+            <ul style="margin:0;padding-left:18px;line-height:1.7">
+              <li><b>Unique Number</b> ${word(sumUnique, prevSumUnique)} dari ${num(prevSumUnique)} menjadi <b>${num(sumUnique)}</b> ${uniqueDelta(sumUnique, prevSumUnique)}.</li>
+              <li><b>Answered</b> ${word(tot.resp.Answered, prevTot.resp.Answered)} dari ${num(prevTot.resp.Answered)} menjadi <b>${num(tot.resp.Answered)}</b> ${uniqueDelta(tot.resp.Answered, prevTot.resp.Answered)}.</li>
+              <li><b>Avg Talk Time</b> per agent ${word(avgTalk, prevAvgTalk)} dari ${uniqueHms(prevAvgTalk)} menjadi <b>${uniqueHms(avgTalk)}</b> ${uniqueDelta(avgTalk, prevAvgTalk, "time")}.</li>
+              ${up.length ? `<li>Unique number naik paling banyak: ${up.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#1f8a5b">+${num(m.d)}</span>`).join(", ")}.</li>` : ""}
+              ${down.length ? `<li>Unique number turun paling banyak: ${down.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#c2412d">${num(m.d)}</span>`).join(", ")}.</li>` : ""}
+            </ul>
+            <div class="note" style="margin-top:6px">${daily ? "Pembanding = hari kerja sebelumnya yang ada datanya." : "Pembanding = week sebelumnya; kalau week ini belum lengkap, week sebelumnya dihitung pada hari yang sama supaya adil."}</div></section>`;
+        })() : ""}
         <section class="card">
-          <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak</span></div>
+          <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak${prevScope ? ` · angka kecil = perubahan vs ${esc(prevLabel)}` : ""}</span></div>
           <div class="table-wrap"><table><thead><tr><th>Agent</th><th class="number">Attempt</th><th class="number">Unique Number</th><th class="number">Talk Time</th><th class="number">APL</th>${UNIQUE_RESPONSES.map((r) => `<th class="number">${r}</th>`).join("")}<th class="number">Contacted Rate</th></tr></thead><tbody>
-            ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b></td><td class="number">${uniqueHms(r.talk)}</td><td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}</td>`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length}">Tidak ada data.</td></tr>`}
+            ${per.map((r) => `<tr><td>${esc(r.agent)}</td><td class="number">${num(r.attempt)}</td><td class="number"><b>${num(r.unique)}</b>${prevScope ? `<div style="font-size:11px">${uniqueDelta(r.unique, pa(r, "unique"))}</div>` : ""}</td><td class="number">${uniqueHms(r.talk)}${prevScope ? `<div style="font-size:11px">${uniqueDelta(r.talk, pa(r, "talk"), "time")}</div>` : ""}</td><td class="number">${num(r.apl, 2)}</td>${UNIQUE_RESPONSES.map((k) => `<td class="number">${num(r.resp[k])}${k === "Answered" && prevScope ? `<div style="font-size:11px">${uniqueDelta(r.resp.Answered, pa(r, "answered"))}</div>` : ""}</td>`).join("")}<td class="number">${pct(r.contacted)}</td></tr>`).join("") || `<tr><td colspan="${6 + UNIQUE_RESPONSES.length}">Tidak ada data.</td></tr>`}
             <tr><td><b>Total</b></td><td class="number"><b>${num(tot.attempt)}</b></td><td class="number"><b>${num(sumUnique)}</b></td><td class="number"><b>${uniqueHms(avgTalk)}</b><div class="note">avg/agent</div></td><td class="number"><b>${num(sumUnique ? tot.attempt / sumUnique : 0, 2)}</b></td>${UNIQUE_RESPONSES.map((k) => `<td class="number"><b>${num(tot.resp[k])}</b></td>`).join("")}<td class="number"><b>${pct(sumUnique ? tot.resp.Answered / sumUnique : 0)}</b></td></tr>
           </tbody></table></div>
           <div class="note" style="margin-top:8px">Unique Number per agent = jumlah nomor berbeda yang ditelepon agent itu${daily ? " di tanggal ini" : " selama week ini (nomor yang ditelepon di beberapa hari dihitung 1x)"}. Total = jumlah unique per agent; Talk Time di baris Total = rata-rata per agent. APL = Attempt ÷ Unique. Contacted Rate = Answered ÷ Unique.</div>
