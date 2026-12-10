@@ -2688,7 +2688,9 @@
           const phone = uniquePhone(fmtv(2) || val(2));
           if (!date || !agent || agent === "Agent's Name" || !phone) return;
           const dayKey = uniqueDayKey(date);
-          out.push({ day: dayKey, week: String(uniqueIsoWeek(date)), agent, phone, response: String(val(3) || "").trim(), duration: uniqueDuration((c[4] && c[4].f) || val(4)) });
+          const tm = String(fmtv(0) || val(0) || "").match(/(\d{1,2})[.:](\d{2})[.:](\d{2})\s*$/);
+          const tod = tm ? Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]) : 0;
+          out.push({ day: dayKey, tod, week: String(uniqueIsoWeek(date)), agent, phone, response: String(val(3) || "").trim(), duration: uniqueDuration((c[4] && c[4].f) || val(4)) });
         });
         uniqueState.rows = out;
         uniqueState.loaded = true;
@@ -2739,9 +2741,13 @@
       // Pembanding: daily = hari kerja sebelumnya yang ada datanya; weekly = week sebelumnya pada hari yang sama (apple-to-apple bila week berjalan belum lengkap)
       let prevScope = null, prevLabel = "";
       const inQ = (r) => !q || r.agent.toLowerCase().includes(q);
+      const hhmm = (sec) => `${String(Math.floor(sec / 3600)).padStart(2, "0")}:${String(Math.floor(sec % 3600 / 60)).padStart(2, "0")}`;
+      // Jam terakhir data di hari terpilih / hari terakhir week terpilih; pembanding dipotong di jam yang sama
+      const lastDayInScope = daily ? uniqueState.date : [...new Set(all.filter((r) => r.week === uniqueState.week).map((r) => r.day))].sort().pop();
+      const cutoff = Math.max(0, ...all.filter((r) => r.day === lastDayInScope).map((r) => r.tod));
       if (daily) {
         const prevDay = days.find((d) => d < uniqueState.date);
-        if (prevDay) { prevScope = all.filter((r) => r.day === prevDay && inQ(r)); prevLabel = uniqueDayLabel(prevDay); }
+        if (prevDay) { prevScope = all.filter((r) => r.day === prevDay && r.tod <= cutoff && inQ(r)); prevLabel = `${uniqueDayLabel(prevDay)} s.d. ${hhmm(cutoff)}`; }
       } else {
         const prevWeek = weeks.find((w) => Number(w) < Number(uniqueState.week));
         if (prevWeek) {
@@ -2749,8 +2755,8 @@
           const maxDow = Math.max(...scope.map((r) => dow(r.day)), -1);
           const prevDays = [...new Set(all.filter((r) => r.week === prevWeek).map((r) => r.day))];
           const partial = prevDays.some((d) => dow(d) > maxDow);
-          prevScope = all.filter((r) => r.week === prevWeek && dow(r.day) <= maxDow && inQ(r));
-          prevLabel = `Week ${prevWeek}${partial ? ` (hari yang sama: s.d. ${["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][maxDow]})` : ""}`;
+          prevScope = all.filter((r) => r.week === prevWeek && (dow(r.day) < maxDow || (dow(r.day) === maxDow && r.tod <= cutoff)) && inQ(r));
+          prevLabel = `Week ${prevWeek}${partial ? ` (s.d. ${["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][maxDow]} ${hhmm(cutoff)})` : ""}`;
         }
       }
       const prevPer = new Map();
@@ -2767,7 +2773,7 @@
       const periodLabel = daily ? uniqueDayLabel(uniqueState.date) : `Week ${uniqueState.week}`;
       contentEl.innerHTML = `
         <section class="card">
-          <div class="section-title"><h2>Unique Number · ${esc(periodLabel)}</h2><span class="note">Sumber: sheet Saas (NEW Call Tracker) · dimuat ${uniqueState.loadedAt ? uniqueState.loadedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+          <div class="section-title"><h2>Unique Number · ${esc(periodLabel)}</h2><span class="note">Data terakhir: ${esc(lastDayInScope ? uniqueDayLabel(lastDayInScope) : "-")} ${hhmm(cutoff)} · sumber sheet Saas (NEW Call Tracker) · dimuat ${uniqueState.loadedAt ? uniqueState.loadedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
             <div style="display:flex;gap:6px">${btn(daily, 'data-uq-mode="daily"', "Daily")}${btn(!daily, 'data-uq-mode="weekly"', "Weekly")}</div>
             ${daily
@@ -2796,7 +2802,7 @@
               ${up.length ? `<li>Unique number naik paling banyak: ${up.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#1f8a5b;font-weight:600">▲ ${num(m.d)}</span>`).join(", ")}.</li>` : ""}
               ${down.length ? `<li>Unique number turun paling banyak: ${down.map((m) => `${esc(m.agent.split(" ")[0])} <span style="color:#c2412d;font-weight:600">▼ ${num(Math.abs(m.d))}</span>`).join(", ")}.</li>` : ""}
             </ul>
-            <div class="note" style="margin-top:6px">${daily ? "Pembanding = hari kerja sebelumnya yang ada datanya." : "Pembanding = week sebelumnya; kalau week ini belum lengkap, week sebelumnya dihitung pada hari yang sama supaya adil."}</div></section>`;
+            <div class="note" style="margin-top:6px">${daily ? `Pembanding = hari kerja sebelumnya, dipotong di jam yang sama dengan data terakhir hari ini (${hhmm(cutoff)}).` : `Pembanding = week sebelumnya sampai hari & jam yang sama dengan data terakhir week ini (${hhmm(cutoff)}).`}</div></section>`;
         })() : ""}
         <section class="card">
           <div class="section-title"><h2>Per agent · ${esc(periodLabel)}</h2><span class="note">Urut dari unique number terbanyak${prevScope ? ` · kolom ± = selisih vs ${esc(prevLabel)}` : ""}</span></div>
