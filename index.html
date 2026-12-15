@@ -1876,7 +1876,25 @@
         return `<tr><td>${num(index + 1)}</td><td>${agentHtml}</td><td class="number">${rupiah(r.incentive || 0)}</td><td class="number">${rupiah(r.amount)}</td><td class="number">${rupiah(r.targetAmount || 0)}</td><td class="number">${num(r.targetAmount ? (r.amount / r.targetAmount * 100) : 0, 2)}%</td><td class="number">${num(r.txn)}</td></tr>`;
       }).join("") || `<tr><td colspan="7">Tidak ada data.</td></tr>`}</tbody></table></div></div>`;
     }
+    // Toolbar filter hanya tampil di tab yang memakainya (permintaan user 15 Des 2026):
+    // full = semua filter; search = hanya kolom Cari; none = toolbar disembunyikan.
+    const TOOLBAR_FULL_VIEWS = ["summary", "universe", "dodolan", "allIncentive", "leaderIncentive"];
+    const TOOLBAR_SEARCH_VIEWS = ["baoEarl", "extendBao", "extendRb", "rgpPrice", "uniqueNumber", "ruangbelajar", "jadwalBac"];
+    function updateToolbarForView() {
+      const toolbar = document.querySelector("section.toolbar");
+      if (!toolbar) return;
+      const mode = TOOLBAR_FULL_VIEWS.includes(activeView) ? "full" : TOOLBAR_SEARCH_VIEWS.includes(activeView) ? "search" : "none";
+      toolbar.style.display = mode === "none" ? "none" : "";
+      const searchBox = searchFilter.closest("div");
+      toolbar.querySelectorAll(".filters > div").forEach((el) => { el.style.display = mode === "search" && el !== searchBox ? "none" : ""; });
+      const reset = document.getElementById("resetFilters");
+      if (reset) reset.style.display = mode === "search" ? "none" : "";
+      const note = toolbar.querySelector(":scope > .note");
+      if (note) note.style.display = mode === "full" ? "" : "none";
+      searchFilter.placeholder = mode === "search" ? (activeView === "uniqueNumber" ? "nama agent..." : "paket, serial, cabang...") : "agent, package, campaign...";
+    }
     function render() {
+      updateToolbarForView();
       const sales = filteredRawForFullWeeksInMonth();
       const salesAgents = new Set(sales.map((r) => r.agent).filter(Boolean));
       let incentives = filteredIncentive(sales);
