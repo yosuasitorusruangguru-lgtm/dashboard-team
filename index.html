@@ -496,6 +496,7 @@
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
       <button class="tab" data-view="extendBao">Extend BAO</button>
       <button class="tab" data-view="extendRb">Extend Ruangbelajar</button>
+      <button class="tab" data-view="rgpPrice">Harga RGP</button>
       <button class="tab" data-view="uniqueNumber">Unique Number</button>
       <button class="tab" data-view="ruangbelajar">Ruangbelajar</button>
       <button class="tab" data-view="jadwalBac">Jadwal & Deeplink BAC26/27</button>
@@ -1893,6 +1894,7 @@
       else if (activeView === "baoEarl") renderBaoEarl();
       else if (activeView === "extendBao") renderExtendBao();
       else if (activeView === "extendRb") renderExtendRb();
+      else if (activeView === "rgpPrice") renderRgpPrice();
       else if (activeView === "uniqueNumber") renderUniqueNumber();
       else if (activeView === "ruangbelajar") renderRuangbelajar();
       else if (activeView === "jadwalBao") renderJadwalBao();
@@ -2828,6 +2830,74 @@
       document.getElementById("uqDate")?.addEventListener("change", (e) => { uniqueState.date = e.target.value; renderUniqueNumber(); });
       document.getElementById("uqWeek")?.addEventListener("change", (e) => { uniqueState.week = e.target.value; renderUniqueNumber(); });
       document.getElementById("uniqueReload").addEventListener("click", () => { uniqueState.loaded = false; uniqueState.rows = []; renderUniqueNumber(); });
+    }
+
+    // Harga Ruangguru Privat (RGP) New User & Renewal — kedua file (sumber spreadsheet [CONFIDENTIAL] Link Invoice RGP for Coach OEC), permintaan user 15 Des 2026.
+    // Kolom: A Kategori, B Tipe Paket, C Metode, D Status, E Ada Cicilan, F Jumlah Sesi, G Masa Aktif, H Benefits, I Package Name, J Link Invoice, K BTL Price. Dimuat saat tab dibuka.
+    const RGP_SHEET_ID = "18rh5fmpi1RmgVGA5CNkNgh5th_CaHqZZnpIGKPye1p8";
+    const RGP_SOURCES = { new: { gid: "881275183", label: "New User", sheet: "[NEW] Privat Reguler ONLINE-OFFLINE (New User)" }, renewal: { gid: "1253288610", label: "Renewal", sheet: "[NEW] Paket Privat Reguler (Renewal)" } };
+    const rgpState = { loaded: false, loading: false, error: "", rows: { new: [], renewal: [] }, type: "new", method: "Online", category: "", loadedAt: null };
+    function parseRgp(table) {
+      return (table.rows || []).map((row) => {
+        const link = String(fmt(row, 9) || cell(row, 9) || "").trim();
+        const category = String(fmt(row, 0) || cell(row, 0) || "").trim();
+        if (!category || !/package_serial=/i.test(link)) return null;
+        return {
+          category, tipe: String(fmt(row, 1) || cell(row, 1) || "").trim(), method: String(fmt(row, 2) || cell(row, 2) || "").trim(),
+          status: String(fmt(row, 3) || cell(row, 3) || "").trim(), cicilan: /^y/i.test(String(fmt(row, 4) || cell(row, 4) || "")),
+          sessions: Number(String(fmt(row, 5) || cell(row, 5) || "").replace(/[^0-9]/g, "")) || 0, active: String(fmt(row, 6) || cell(row, 6) || "").trim(),
+          benefits: String(fmt(row, 7) || cell(row, 7) || "").split("\n").map((s) => s.trim()).filter(Boolean),
+          name: String(fmt(row, 8) || cell(row, 8) || "").trim(), link, price: priceCell(row, 10)
+        };
+      }).filter(Boolean);
+    }
+    async function loadRgpData() {
+      rgpState.loading = true; rgpState.error = "";
+      try {
+        const [n, r] = await Promise.all(["new", "renewal"].map((k) => loadJsonp(RGP_SOURCES[k].sheet, { sheetId: RGP_SHEET_ID, gid: RGP_SOURCES[k].gid })));
+        rgpState.rows = { new: parseRgp(n), renewal: parseRgp(r) };
+        rgpState.loaded = true; rgpState.loadedAt = new Date();
+      } catch (err) { rgpState.error = err.message || "Gagal memuat sheet RGP"; }
+      rgpState.loading = false;
+      if (activeView === "rgpPrice") renderRgpPrice();
+    }
+    function renderRgpPrice() {
+      if (!rgpState.loaded) {
+        contentEl.innerHTML = `<section class="card"><div class="section-title"><h2>Harga Ruangguru Privat</h2></div><div class="note">${rgpState.error ? `<span style="color:#b42318">Gagal memuat sheet RGP: ${esc(rgpState.error)}</span> <button class="button" id="rgpReload" type="button">Coba lagi</button>` : "Memuat harga RGP…"}</div></section>`;
+        document.getElementById("rgpReload")?.addEventListener("click", () => { rgpState.error = ""; renderRgpPrice(); });
+        if (!rgpState.loading && !rgpState.error) loadRgpData();
+        return;
+      }
+      const all = rgpState.rows[rgpState.type] || [];
+      const methods = [...new Set(all.map((r) => r.method))];
+      if (!methods.includes(rgpState.method)) rgpState.method = methods[0] || "";
+      const inMethod = all.filter((r) => r.method === rgpState.method);
+      const cats = [...new Set(inMethod.map((r) => r.category))];
+      if (rgpState.category && !cats.includes(rgpState.category)) rgpState.category = "";
+      const q = searchFilter.value.trim().toLowerCase();
+      const rows = inMethod.filter((r) => (!rgpState.category || r.category === rgpState.category) && (!q || [r.category, r.name, r.link].some((v) => v.toLowerCase().includes(q))));
+      const btn = (active, attrs, text) => `<button class="button" type="button" ${attrs} style="${active ? "background:#0E5A63;color:#fff;border-color:#0E5A63" : ""}">${esc(text)}</button>`;
+      let lastCat = "";
+      contentEl.innerHTML = `
+        <section class="card">
+          <div class="section-title"><h2>Harga Ruangguru Privat · ${esc(RGP_SOURCES[rgpState.type].label)}</h2><span class="note">Live dari sheet Link Invoice RGP for Coach OEC · dimuat ${rgpState.loadedAt ? rgpState.loadedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+            <div><div class="note" style="margin-bottom:6px">Tipe user</div><div style="display:flex;gap:6px">${btn(rgpState.type === "new", 'data-rgp-type="new"', "New User")}${btn(rgpState.type === "renewal", 'data-rgp-type="renewal"', "Renewal")}</div></div>
+            <div><div class="note" style="margin-bottom:6px">Metode</div><div style="display:flex;gap:6px">${methods.map((m) => btn(m === rgpState.method, `data-rgp-method="${esc(m)}"`, m)).join("")}</div></div>
+            <label class="note" style="display:flex;flex-direction:column;gap:4px">Kategori<select id="rgpCat"><option value="">Semua kategori</option>${cats.map((c) => `<option value="${esc(c)}"${c === rgpState.category ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+            <button class="button" id="rgpReload" type="button">Muat ulang</button>
+          </div>
+          <div class="note" style="margin-top:10px;padding:10px 12px;border:1px dashed #F2A33A;border-radius:8px;background:#FFF8EC">Pastikan invoice sesuai metode, kategori, dan mata pelajaran (sheet "Subject Category"), dan pengajar sudah available sebelum invoice dikirim — invoice yang terbayar tidak bisa direfund bila pengajar tidak available. Cek masa berlaku promo di Deck RGP. Masa aktif + 2 bulan extension.</div>
+        </section>
+        <section class="card">
+          <div class="table-wrap"><table><thead><tr><th>Kategori</th><th class="number">Sesi</th><th>Masa Aktif</th><th>Cicilan</th><th>Package Name</th><th>Benefit utama</th><th class="number">BTL Price</th><th class="number">Per sesi</th><th>Invoice</th></tr></thead><tbody>
+          ${rows.map((r) => { const head = r.category !== lastCat ? `<tr><td colspan="9" class="price-group-row">${esc(r.category)} · ${esc(r.method)}</td></tr>` : ""; lastCat = r.category; return head + `<tr${/active/i.test(r.status) ? "" : ' style="opacity:.55"'}><td>${esc(r.category)}${/active/i.test(r.status) ? "" : ` <span class="note">(${esc(r.status)})</span>`}</td><td class="number">${num(r.sessions)}</td><td>${esc(r.active)}</td><td>${r.cicilan ? "Ya" : "–"}</td><td>${esc(r.name)}</td><td class="note" style="min-width:220px">${r.benefits.slice(0, 3).map(esc).join(" · ")}${r.benefits.length > 3 ? ` <span title="${esc(r.benefits.join("\\n"))}">+${r.benefits.length - 3} lainnya</span>` : ""}</td><td class="number"><b>${r.price ? rupiah(r.price) : "-"}</b></td><td class="number">${r.price && r.sessions ? rupiah(Math.round(r.price / r.sessions)) : "-"}</td><td><a class="button" href="${esc(r.link)}" target="_blank" rel="noreferrer">Buka</a></td></tr>`; }).join("") || `<tr><td colspan="9">Tidak ada data.</td></tr>`}
+          </tbody></table></div>
+        </section>`;
+      contentEl.querySelectorAll("[data-rgp-type]").forEach((el) => el.addEventListener("click", () => { rgpState.type = el.dataset.rgpType; renderRgpPrice(); }));
+      contentEl.querySelectorAll("[data-rgp-method]").forEach((el) => el.addEventListener("click", () => { rgpState.method = el.dataset.rgpMethod; renderRgpPrice(); }));
+      document.getElementById("rgpCat").addEventListener("change", (e) => { rgpState.category = e.target.value; renderRgpPrice(); });
+      document.getElementById("rgpReload").addEventListener("click", () => { rgpState.loaded = false; renderRgpPrice(); });
     }
     function renderExtendRb() {
       const q = searchFilter.value.trim().toLowerCase();
