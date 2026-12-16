@@ -491,7 +491,6 @@
       <button class="tab active" data-view="summary">Summary All Month</button>
       <button class="tab" data-view="universe">Universe</button>
       <button class="tab" data-view="dodolan">Dodolan</button>
-      <button class="tab" data-view="presentation">Presentasi</button>
       <button class="tab" data-view="allIncentive">All Incentive Agent</button>
       <button class="tab" data-view="calcL1">Kalkulator Incentive Agent</button>
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
@@ -1888,7 +1887,7 @@
     }
     // Toolbar filter hanya tampil di tab yang memakainya (permintaan user 15 Des 2026):
     // full = semua filter; search = hanya kolom Cari; none = toolbar disembunyikan.
-    const TOOLBAR_FULL_VIEWS = ["summary", "universe", "dodolan", "presentation", "allIncentive"];
+    const TOOLBAR_FULL_VIEWS = ["summary", "universe", "dodolan", "allIncentive"];
     const TOOLBAR_SEARCH_VIEWS = ["baoEarl", "extendBao", "extendRb", "rgpPrice", "uniqueNumber", "ruangbelajar", "jadwalBac"];
     function updateToolbarForView() {
       const toolbar = document.querySelector("section.toolbar");
@@ -1916,7 +1915,6 @@
       const arpu = totalTxn ? totalAmount / totalTxn : 0;
       if (activeView === "summary") renderSummary(sales, incentives, { totalAmount, totalTxn, totalIncentive, uniqueAgents, arpu });
       else if (activeView === "universe") renderUniverse();
-      else if (activeView === "presentation") renderPresentation();
       else if (activeView === "dodolan") renderDodolan(sales, incentives, { totalAmount, totalTxn, totalIncentive, uniqueAgents, arpu });
       else if (activeView === "allIncentive") renderAllIncentiveAgent();
       else if (activeView === "calcL1") renderCalcL1();
@@ -2058,92 +2056,6 @@
           <div class="section-title"><h2>Detail Dodolan dari RAW</h2><span class="note">${num(Math.min(sales.length, 1500))} dari ${num(sales.length)} baris</span></div>
           ${detailTable(sortedSales.slice(0, 1500))}
         </section>`;
-    }
-    function filteredPresentationRows() {
-      const monthSet = selectedSet(monthFilter);
-      const weekSet = selectedSet(weekFilter);
-      const agentSet = selectedSet(agentFilter);
-      const q = searchFilter.value.trim().toLowerCase();
-      return presentationRows.filter((r) => {
-        const monthMatch = selectedSetMatch(monthSet, r.month);
-        const weekMatch = selectedSetMatch(weekSet, String(r.week));
-        const agentMatch = selectedSetMatch(agentSet, r.agent);
-        const searchMatch = !q || [r.agent, r.status, r.subStatus, r.package].some((v) => String(v || "").toLowerCase().includes(q));
-        return monthMatch && weekMatch && agentMatch && searchMatch;
-      });
-    }
-    function renderPresentation() {
-      const rows = filteredPresentationRows();
-      const agents = new Set(rows.map((r) => r.agent));
-      const interest = rows.filter((r) => r.status.toLowerCase() === "interest").length;
-      const thinking = rows.filter((r) => r.status.toLowerCase() === "thinking").length;
-      const paid = presentationPaidRows(rows);
-      contentEl.innerHTML = `
-        <section class="kpis">
-          ${kpi("Total Presentation", num(rows.length), "QUERY!")}
-          ${kpi("Interest", num(interest), "Status Interest")}
-          ${kpi("Thinking", num(thinking), "Status Thinking")}
-          ${kpi("Paid", num(paid.length), "TXN dari RAW")}
-          ${kpi("Revenue Paid", rupiah(paid.reduce((s, r) => s + r.amount, 0)), "Revenue RAW")}
-          ${kpi("Interest to Paid", `${num(interest ? paid.length / interest * 100 : 0, 2)}%`, "Paid / Interest")}
-          ${kpi("Agent", num(agents.size), "Nama OEC")}
-        </section>
-        <section class="card presentation-card" style="margin-top:16px">
-          <div class="section-title"><h2>PRESENTATION SUMMARY</h2><span class="note">Presentasi vs paid RAW per agent dan week</span></div>
-          ${presentationSummaryTable(rows)}
-        </section>`;
-    }
-    function presentationPaidRows(rows) {
-      const agentSet = new Set(rows.map((r) => r.agent));
-      const weekSet = new Set(rows.map((r) => String(r.week)));
-      return rawRows.filter((r) => agentSet.has(r.agent) && weekSet.has(String(r.week)) && r.amount > 0);
-    }
-    function presentationSummaryTable(rows) {
-      const salesRows = presentationPaidRows(rows);
-      const salesMap = new Map();
-      salesRows.forEach((row) => {
-        const key = `${row.agent}||${row.week}`;
-        const item = salesMap.get(key) || { txn: 0, revenue: 0 };
-        item.txn += row.txn || 0;
-        item.revenue += row.amount || 0;
-        salesMap.set(key, item);
-      });
-      const agentMap = new Map();
-      rows.forEach((row) => {
-        const key = `${row.agent}||${row.week}`;
-        const item = agentMap.get(key) || { agent: row.agent, week: row.week, total: 0, interest: 0, thinking: 0, packages: new Map() };
-        item.total += 1;
-        if (row.status.toLowerCase() === "interest") item.interest += 1;
-        if (row.status.toLowerCase() === "thinking") item.thinking += 1;
-        const pkg = row.package || "-";
-        item.packages.set(pkg, (item.packages.get(pkg) || 0) + 1);
-        agentMap.set(key, item);
-      });
-      const summary = [...agentMap.values()].map((row) => {
-        const sales = salesMap.get(`${row.agent}||${row.week}`) || { txn: 0, revenue: 0 };
-        const topPackage = [...row.packages.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "-";
-        return { ...row, txn: sales.txn, revenue: sales.revenue, conversion: row.interest ? sales.txn / row.interest : 0, topPackage };
-      }).sort((a, b) => Number(a.week) - Number(b.week) || b.total - a.total || a.agent.localeCompare(b.agent, "id"));
-      const totals = summary.reduce((acc, row) => {
-        acc.total += row.total; acc.interest += row.interest; acc.thinking += row.thinking; acc.txn += row.txn; acc.revenue += row.revenue;
-        return acc;
-      }, { total: 0, interest: 0, thinking: 0, txn: 0, revenue: 0 });
-      // Suggest action per agent-week (permintaan user 16 Des 2026), dibandingkan dengan rata-rata tim di week yang sama.
-      const weekAvg = new Map();
-      summary.forEach((r) => { const w = weekAvg.get(r.week) || { total: 0, n: 0 }; w.total += r.total; w.n += 1; weekAvg.set(r.week, w); });
-      const suggest = (r) => {
-        const avg = weekAvg.get(r.week); const avgTotal = avg && avg.n ? avg.total / avg.n : 0;
-        if (avgTotal && r.total < avgTotal * 0.7) return { tone: "warn", text: `Tambah volume presentasi (rata-rata tim ${num(avgTotal, 0)})` };
-        if (!r.interest) return { tone: "warn", text: "Belum ada Interest: perkuat probing & presentasi (F→K→D)" };
-        if (r.thinking > r.interest) return { tone: "warn", text: "Thinking tinggi: handling objection, gali akar keberatan" };
-        if (r.conversion < 0.2) return { tone: "warn", text: "Interest belum jadi paid: trial closing & kirim link bayar" };
-        if (r.conversion >= 0.5) return { tone: "good", text: "Closing bagus: pertahankan, bagikan cara closing ke tim" };
-        return { tone: "ok", text: "Follow up sisa Interest di jam berbeda (malam/pagi)" };
-      };
-      const toneStyle = { warn: "color:#B4441F", good: "color:#1F7A4D", ok: "color:#3D5A5F" };
-      const rowHtml = summary.map((r) => `<tr><td>Week ${esc(r.week)}</td><td class="agent-name">${esc(r.agent)}</td><td class="number">${num(r.total)}</td><td class="number">${num(r.thinking)}</td><td class="number">${num(r.interest)}</td><td class="number">${num(r.txn)}</td><td class="number">${rupiah(r.revenue)}</td><td class="number green-cell">${num(r.conversion * 100, 2)}%</td><td style="${toneStyle[suggest(r).tone]};font-weight:600">${esc(suggest(r).text)}</td></tr>`).join("");
-      const totalHtml = `<tr class="total-row"><td>All</td><td class="agent-name">TOTAL</td><td class="number">${num(totals.total)}</td><td class="number">${num(totals.thinking)}</td><td class="number">${num(totals.interest)}</td><td class="number">${num(totals.txn)}</td><td class="number">${rupiah(totals.revenue)}</td><td class="number">${num(totals.interest ? totals.txn / totals.interest * 100 : 0, 2)}%</td><td>-</td></tr>`;
-      return `<div class="table-wrap"><table class="presentation-table"><thead><tr><th>Week</th><th>Agent</th><th class="number">Total Presentasi</th><th class="number">Thinking</th><th class="number">Interest</th><th class="number">Paid TXN</th><th class="number">Revenue Paid</th><th class="number">% Interest to Paid</th><th>Suggest Action</th></tr></thead><tbody>${rowHtml || `<tr><td colspan="9">Tidak ada data.</td></tr>`}${summary.length ? totalHtml : ""}</tbody></table></div>`;
     }
     function isBrainAcademyProduct(row) {
       const productType = String(row.product || "").toLowerCase();
@@ -3182,7 +3094,7 @@
         errorEl.style.display = "none";
         statusEl.textContent = "Memuat RAW dan Incentive...";
         if (!rawTable || !incentiveTable || force) {
-          [rawTable, incentiveTable, calculatorTable, baoEarlTableData, baoTopupTableData, earlybirdRubelTableData, jadwalBacTableData, hargaBacTableData, universeTableData, presentationTableData, extendBaoTableData, kontakCabangTableData, extendRbTableData] = await Promise.all([
+          [rawTable, incentiveTable, calculatorTable, baoEarlTableData, baoTopupTableData, earlybirdRubelTableData, jadwalBacTableData, hargaBacTableData, universeTableData, extendBaoTableData, kontakCabangTableData, extendRbTableData] = await Promise.all([
             loadJsonp("RAW", { query: RAW_DATA_QUERY }),
             loadJsonp("Incentive"),
             loadJsonp("Kalkulator Incentive"),
@@ -3192,7 +3104,6 @@
             loadOptionalJsonp("PLOTING JADWAL BAC 26/27", { sheetId: JADWAL_BAC_SHEET_ID, gid: JADWAL_BAC_GID }),
             loadOptionalJsonp("Harga BAC", { sheetId: JADWAL_BAC_SHEET_ID, gid: HARGA_BAC_GID }),
             loadJsonp("incentive", { sheetId: SHEET_ID, gid: "457299491", range: "BK:CJ" }),
-            loadJsonp("QUERY!", { sheetId: PRESENTATION_SHEET_ID, gid: PRESENTATION_GID }),
             loadOptionalJsonp(EXTEND_BAO_SHEET_NAME, { sheetId: EXTEND_BAO_SHEET_ID, gid: EXTEND_BAO_GID }),
             loadOptionalJsonp("Kontak cabang", { sheetId: JADWAL_BAC_SHEET_ID, gid: KONTAK_CABANG_GID }),
             loadOptionalJsonp(EXTEND_RB_SHEET_NAME, { sheetId: EXTEND_RB_SHEET_ID, gid: EXTEND_RB_GID })
@@ -3201,7 +3112,7 @@
           rawRows = rawRows.filter((r) => !isHiddenMonth(r.month));
           incentiveRows = parseIncentive(incentiveTable).filter((r) => !isHiddenWeek(r.week, r.date));
           universeRows = parseUniverseIncentive(universeTableData).filter((r) => !isHiddenWeek(r.week, r.date));
-          presentationRows = parsePresentationRows(presentationTableData).filter((r) => !isHiddenMonth(r.month));
+          presentationRows = [];
           baoEarlRows = [
             ...parseBaoEarl(baoEarlTableData, BAO_EARL_SHEET_NAME)
           ];
