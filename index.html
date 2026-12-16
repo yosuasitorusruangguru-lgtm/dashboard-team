@@ -2128,9 +2128,22 @@
         acc.total += row.total; acc.interest += row.interest; acc.thinking += row.thinking; acc.txn += row.txn; acc.revenue += row.revenue;
         return acc;
       }, { total: 0, interest: 0, thinking: 0, txn: 0, revenue: 0 });
-      const rowHtml = summary.map((r) => `<tr><td>Week ${esc(r.week)}</td><td class="agent-name">${esc(r.agent)}</td><td class="number">${num(r.total)}</td><td class="number">${num(r.thinking)}</td><td class="number">${num(r.interest)}</td><td class="number">${num(r.txn)}</td><td class="number">${rupiah(r.revenue)}</td><td class="number green-cell">${num(r.conversion * 100, 2)}%</td><td>${esc(r.topPackage)}</td></tr>`).join("");
+      // Suggest action per agent-week (permintaan user 16 Des 2026), dibandingkan dengan rata-rata tim di week yang sama.
+      const weekAvg = new Map();
+      summary.forEach((r) => { const w = weekAvg.get(r.week) || { total: 0, n: 0 }; w.total += r.total; w.n += 1; weekAvg.set(r.week, w); });
+      const suggest = (r) => {
+        const avg = weekAvg.get(r.week); const avgTotal = avg && avg.n ? avg.total / avg.n : 0;
+        if (avgTotal && r.total < avgTotal * 0.7) return { tone: "warn", text: `Tambah volume presentasi (rata-rata tim ${num(avgTotal, 0)})` };
+        if (!r.interest) return { tone: "warn", text: "Belum ada Interest: perkuat probing & presentasi (F→K→D)" };
+        if (r.thinking > r.interest) return { tone: "warn", text: "Thinking tinggi: handling objection, gali akar keberatan" };
+        if (r.conversion < 0.2) return { tone: "warn", text: "Interest belum jadi paid: trial closing & kirim link bayar" };
+        if (r.conversion >= 0.5) return { tone: "good", text: "Closing bagus: pertahankan, bagikan cara closing ke tim" };
+        return { tone: "ok", text: "Follow up sisa Interest di jam berbeda (malam/pagi)" };
+      };
+      const toneStyle = { warn: "color:#B4441F", good: "color:#1F7A4D", ok: "color:#3D5A5F" };
+      const rowHtml = summary.map((r) => `<tr><td>Week ${esc(r.week)}</td><td class="agent-name">${esc(r.agent)}</td><td class="number">${num(r.total)}</td><td class="number">${num(r.thinking)}</td><td class="number">${num(r.interest)}</td><td class="number">${num(r.txn)}</td><td class="number">${rupiah(r.revenue)}</td><td class="number green-cell">${num(r.conversion * 100, 2)}%</td><td style="${toneStyle[suggest(r).tone]};font-weight:600">${esc(suggest(r).text)}</td></tr>`).join("");
       const totalHtml = `<tr class="total-row"><td>All</td><td class="agent-name">TOTAL</td><td class="number">${num(totals.total)}</td><td class="number">${num(totals.thinking)}</td><td class="number">${num(totals.interest)}</td><td class="number">${num(totals.txn)}</td><td class="number">${rupiah(totals.revenue)}</td><td class="number">${num(totals.interest ? totals.txn / totals.interest * 100 : 0, 2)}%</td><td>-</td></tr>`;
-      return `<div class="table-wrap"><table class="presentation-table"><thead><tr><th>Week</th><th>Agent</th><th class="number">Total Presentasi</th><th class="number">Thinking</th><th class="number">Interest</th><th class="number">Paid TXN</th><th class="number">Revenue Paid</th><th class="number">% Interest to Paid</th><th>Top Paket</th></tr></thead><tbody>${rowHtml || `<tr><td colspan="9">Tidak ada data.</td></tr>`}${summary.length ? totalHtml : ""}</tbody></table></div>`;
+      return `<div class="table-wrap"><table class="presentation-table"><thead><tr><th>Week</th><th>Agent</th><th class="number">Total Presentasi</th><th class="number">Thinking</th><th class="number">Interest</th><th class="number">Paid TXN</th><th class="number">Revenue Paid</th><th class="number">% Interest to Paid</th><th>Suggest Action</th></tr></thead><tbody>${rowHtml || `<tr><td colspan="9">Tidak ada data.</td></tr>`}${summary.length ? totalHtml : ""}</tbody></table></div>`;
     }
     function isBrainAcademyProduct(row) {
       const productType = String(row.product || "").toLowerCase();
