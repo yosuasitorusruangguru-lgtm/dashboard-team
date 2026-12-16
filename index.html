@@ -491,6 +491,7 @@
       <button class="tab active" data-view="summary">Summary All Month</button>
       <button class="tab" data-view="universe">Universe</button>
       <button class="tab" data-view="dodolan">Dodolan</button>
+      <button class="tab" data-view="presentation">Presentasi</button>
       <button class="tab" data-view="allIncentive">All Incentive Agent</button>
       <button class="tab" data-view="calcL1">Kalkulator Incentive Agent</button>
       <button class="tab" data-view="baoEarl">Harga Brain Academy Online</button>
@@ -1887,7 +1888,7 @@
     }
     // Toolbar filter hanya tampil di tab yang memakainya (permintaan user 15 Des 2026):
     // full = semua filter; search = hanya kolom Cari; none = toolbar disembunyikan.
-    const TOOLBAR_FULL_VIEWS = ["summary", "universe", "dodolan", "allIncentive"];
+    const TOOLBAR_FULL_VIEWS = ["summary", "universe", "dodolan", "presentation", "allIncentive"];
     const TOOLBAR_SEARCH_VIEWS = ["baoEarl", "extendBao", "extendRb", "rgpPrice", "uniqueNumber", "ruangbelajar", "jadwalBac"];
     function updateToolbarForView() {
       const toolbar = document.querySelector("section.toolbar");
@@ -1915,6 +1916,7 @@
       const arpu = totalTxn ? totalAmount / totalTxn : 0;
       if (activeView === "summary") renderSummary(sales, incentives, { totalAmount, totalTxn, totalIncentive, uniqueAgents, arpu });
       else if (activeView === "universe") renderUniverse();
+      else if (activeView === "presentation") renderPresentation();
       else if (activeView === "dodolan") renderDodolan(sales, incentives, { totalAmount, totalTxn, totalIncentive, uniqueAgents, arpu });
       else if (activeView === "allIncentive") renderAllIncentiveAgent();
       else if (activeView === "calcL1") renderCalcL1();
