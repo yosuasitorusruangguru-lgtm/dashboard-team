@@ -1091,6 +1091,15 @@
       const arr = map.get(label) || [];
       return arr.length ? arr[arr.length - 1] : -1;
     }
+    // Data Juli–Oktober 2026 disembunyikan supaya dashboard ringan (permintaan user 16 Des 2026).
+    // RAW: hanya baris dengan Month (kolom B) >= 1 Nov 2026 yang diunduh. Data per week (Incentive, Universe): week <= 44 tahun 2026 (s.d. Oktober) tidak dipakai;
+    // baris bertanggal 2027 tetap tampil. Saat masuk 2027, sesuaikan HIDDEN_WEEK_TO / filter week.
+    const DATA_START_MONTH = "2026-11";
+    const RAW_DATA_QUERY = "select * where B >= date '2026-11-01'";
+    const HIDDEN_WEEK_TO = 44;
+    function rowYear(date) { const t = String(date || ""); const m4 = t.match(/20\d{2}/); if (m4) return Number(m4[0]); const m2 = t.match(/\b(\d{2})\s*$/); return m2 ? 2000 + Number(m2[1]) : 0; }
+    function isHiddenWeek(week, date = "") { const w = Number(week); return Number.isFinite(w) && w >= 1 && w <= HIDDEN_WEEK_TO && rowYear(date) < 2027; }
+    function isHiddenMonth(month) { const m = String(month || "").match(/^(\d{2})-(\d{4})$/); return m ? `${m[2]}-${m[1]}` < DATA_START_MONTH : false; }
     function loadJsonp(sheet, options = {}) {
       return new Promise((resolve, reject) => {
         const cb = `cb_${Date.now()}_${Math.random().toString(16).slice(2)}`;
@@ -1626,7 +1635,7 @@
         ...presentationRows.map((r) => r.week),
         ...Object.keys(LAYER_1_WEEK_TARGETS),
         ...Object.keys(LAYER_2_WEEK_TARGETS)
-      ].filter((w) => Number(w) >= 1 && Number(w) <= 53))]
+      ].filter((w) => Number(w) >= 1 && Number(w) <= 53 && !isHiddenWeek(w)))]
         .sort((a, b) => Number(a) - Number(b));
       const coaches = [...new Set(rawRows.map((r) => r.coach).filter((c) => c && c !== "Leader Name"))]
         .sort((a, b) => a.localeCompare(b, "id"));
@@ -3159,7 +3168,7 @@
         statusEl.textContent = "Memuat RAW dan Incentive...";
         if (!rawTable || !incentiveTable || force) {
           [rawTable, incentiveTable, calculatorTable, baoEarlTableData, baoTopupTableData, earlybirdRubelTableData, jadwalBacTableData, hargaBacTableData, universeTableData, presentationTableData, extendBaoTableData, kontakCabangTableData, extendRbTableData] = await Promise.all([
-            loadJsonp("RAW"),
+            loadJsonp("RAW", { query: RAW_DATA_QUERY }),
             loadJsonp("Incentive"),
             loadJsonp("Kalkulator Incentive"),
             loadJsonp(BAO_EARL_SHEET_NAME, { sheetId: BAO_EARL_SHEET_ID, gid: BAO_EARL_GID }),
@@ -3174,9 +3183,10 @@
             loadOptionalJsonp(EXTEND_RB_SHEET_NAME, { sheetId: EXTEND_RB_SHEET_ID, gid: EXTEND_RB_GID })
           ]);
           rawRows = parseRaw(rawTable);
-          incentiveRows = parseIncentive(incentiveTable);
-          universeRows = parseUniverseIncentive(universeTableData);
-          presentationRows = parsePresentationRows(presentationTableData);
+          rawRows = rawRows.filter((r) => !isHiddenMonth(r.month));
+          incentiveRows = parseIncentive(incentiveTable).filter((r) => !isHiddenWeek(r.week, r.date));
+          universeRows = parseUniverseIncentive(universeTableData).filter((r) => !isHiddenWeek(r.week, r.date));
+          presentationRows = parsePresentationRows(presentationTableData).filter((r) => !isHiddenMonth(r.month));
           baoEarlRows = [
             ...parseBaoEarl(baoEarlTableData, BAO_EARL_SHEET_NAME)
           ];
