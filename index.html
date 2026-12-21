@@ -699,7 +699,8 @@
       "48": 9200000,
       "49": 9000000,
       "50": 9000000,
-      "51": 9000000
+      "51": 9000000,
+      "52": 5400000
     };
     const LAYER_2_WEEK_TARGETS = {
       "23": 7400000,
@@ -721,7 +722,8 @@
       "48": 4900000,
       "49": 4800000,
       "50": 4800000,
-      "51": 4800000
+      "51": 4800000,
+      "52": 2880000
     };
     const WEEK_25_LAYER_1_TIERS = [0, 0.5, 0.75, 1, 1.25];
     const WEEK_28_LAYER_1_TIERS = [0, 0.4, 0.5, 0.75, 1, 1.25];
@@ -954,6 +956,32 @@
       "Math Champs Online": { 0: 0.0, 0.5: 0.01, 0.75: 0.01, 1: 0.01, 1.25: 0.01 },
       "Skill Academy": { 0: 0.0, 0.5: 0.02, 0.75: 0.02, 1: 0.02, 1.25: 0.02 }
     };
+    // Week 52 (21-27 Des 2026): schema agent baru (dari user 21 Des 2026)
+    const WEEK_52_LAYER_TIERS = [0, 0.5, 0.75, 1, 1.25];
+    const WEEK_52_LAYER_1_RATES = {
+      "BAC & Mathchamps Offline": { 0: 0.0, 0.5: 0.0075, 0.75: 0.0095, 1: 0.0175, 1.25: 0.02 },
+      "BAON Elite": { 0: 0.0, 0.5: 0.0085, 0.75: 0.0095, 1: 0.0165, 1.25: 0.0185 },
+      "BAON Prem": { 0: 0.0, 0.5: 0.0153, 0.75: 0.018, 1: 0.035, 1.25: 0.0428 },
+      "BAON Reg": { 0: 0.0, 0.5: 0.0133, 0.75: 0.0155, 1: 0.0308, 1.25: 0.0378 },
+      "Others": { 0: 0.0, 0.5: 0.0155, 0.75: 0.0175, 1: 0.0188, 1.25: 0.0198 },
+      "RB": { 0: 0.0, 0.5: 0.0138, 0.75: 0.0165, 1: 0.032, 1.25: 0.0405 },
+      "RGP Online": { 0: 0.0, 0.5: 0.0063, 0.75: 0.0105, 1: 0.021, 1.25: 0.0245 },
+      "RGP Offline": { 0: 0.0, 0.5: 0.002, 0.75: 0.0035, 1: 0.007, 1.25: 0.007 },
+      "Math Champs Online": { 0: 0.0, 0.5: 0.01, 0.75: 0.01, 1: 0.01, 1.25: 0.01 },
+      "Skill Academy": { 0: 0.0, 0.5: 0.02, 0.75: 0.02, 1: 0.02, 1.25: 0.02 }
+    };
+    const WEEK_52_LAYER_2_RATES = {
+      "BAC & Mathchamps Offline": { 0: 0.0, 0.5: 0.006, 0.75: 0.0075, 1: 0.0133, 1.25: 0.0155 },
+      "BAON Elite": { 0: 0.0, 0.5: 0.0068, 0.75: 0.0078, 1: 0.0133, 1.25: 0.0155 },
+      "BAON Prem": { 0: 0.0, 0.5: 0.0123, 0.75: 0.0148, 1: 0.0265, 1.25: 0.0335 },
+      "BAON Reg": { 0: 0.0, 0.5: 0.0105, 0.75: 0.0123, 1: 0.0238, 1.25: 0.0295 },
+      "Others": { 0: 0.0, 0.5: 0.0108, 0.75: 0.0123, 1: 0.013, 1.25: 0.014 },
+      "RB": { 0: 0.0, 0.5: 0.0183, 0.75: 0.022, 1: 0.043, 1.25: 0.0533 },
+      "RGP Online": { 0: 0.0, 0.5: 0.0063, 0.75: 0.0105, 1: 0.021, 1.25: 0.0245 },
+      "RGP Offline": { 0: 0.0, 0.5: 0.002, 0.75: 0.0035, 1: 0.007, 1.25: 0.007 },
+      "Math Champs Online": { 0: 0.0, 0.5: 0.01, 0.75: 0.01, 1: 0.01, 1.25: 0.01 },
+      "Skill Academy": { 0: 0.0, 0.5: 0.02, 0.75: 0.02, 1: 0.02, 1.25: 0.02 }
+    };
     const WEEK_46_LAYER_1_RATES = {
       "BAC & Mathchamps Offline": { 0: 0.0, 0.5: 0.013, 0.75: 0.0158, 1: 0.0295, 1.25: 0.034 },
       "BAON Elite": { 0: 0.0, 0.5: 0.014, 0.75: 0.016, 1: 0.0275, 1.25: 0.031 },
@@ -1037,7 +1065,7 @@
       const team = normalizedTeamCategory(row.teamCategory);
       if (hasLayer2AgentTargetOverride(row.agent, row.week)) return true;
       if (team === "LAYER 1") return true;
-      return team === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"].includes(String(row.week));
+      return team === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"].includes(String(row.week));
     }
     function isYosuaLeaderName(coach) {
       return String(coach || "").trim().toLowerCase() === "yosua sitorus";
@@ -1053,7 +1081,7 @@
       const overrideTarget = layer2AgentTargetOverride(agent, week);
       if (overrideTarget) return overrideTarget;
       const normalizedTeam = normalizedTeamCategory(teamCategory);
-      if (normalizedTeam === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"].includes(String(week))) {
+      if (normalizedTeam === "LAYER 2" && ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"].includes(String(week))) {
         return LAYER_2_WEEK_TARGETS[String(week)] || 0;
       }
       return LAYER_1_WEEK_TARGETS[String(week)] || calculatorSchema?.targetRevenue || 0;
@@ -1224,7 +1252,7 @@
       });
     }
     // Week yang schema incentive-nya sudah diinfokan user; tab Universe menghitung incentive dari schema ini.
-    const UNIVERSE_SCHEMA_WEEKS = new Set(["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"]);
+    const UNIVERSE_SCHEMA_WEEKS = new Set(["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"]);
     const UNIVERSE_SCHEMA_PRODUCTS = ["BAC & Mathchamps Offline", "BAON Elite", "BAON Prem", "BAON Reg", "Others", "RB", "RGP Online", "RGP Offline", "Math Champs Online", "Skill Academy"];
     function universeSchemaCategory(row) {
       const product = String(row.product || "").trim();
@@ -2164,6 +2192,10 @@
         const rates = normalizedTeamCategory(teamCategory) === "LAYER 2" ? WEEK_46_LAYER_2_RATES : WEEK_46_LAYER_1_RATES;
         return layer1RateFor(rates, category, achievement, WEEK_46_LAYER_TIERS);
       }
+      if (String(week) === "52") {
+        const rates52 = normalizedTeamCategory(teamCategory) === "LAYER 2" ? WEEK_52_LAYER_2_RATES : WEEK_52_LAYER_1_RATES;
+        return layer1RateFor(rates52, category, achievement, WEEK_52_LAYER_TIERS);
+      }
       if (["47", "48", "49", "50", "51"].includes(String(week))) {
         const rates = normalizedTeamCategory(teamCategory) === "LAYER 2" ? WEEK_47_LAYER_2_RATES : WEEK_47_LAYER_1_RATES;
         return layer1RateFor(rates, category, achievement, WEEK_47_LAYER_TIERS);
@@ -2195,7 +2227,7 @@
         const categories = {};
         let incentive = 0;
         group.rows.forEach((row) => {
-          const category = categoryFn ? categoryFn(row) : ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"].includes(String(group.week)) ? week25ProductCategory(row) : productCategory(row);
+          const category = categoryFn ? categoryFn(row) : ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"].includes(String(group.week)) ? week25ProductCategory(row) : productCategory(row);
           const amount = row.amount;
           const rate = schemaRateFor(category, achievement, group.week, schemaTeamCategory);
           const value = amount * rate;
@@ -2296,13 +2328,14 @@
       if (["32", "33"].includes(String(week))) return layer === "LAYER 2" ? WEEK_32_33_LAYER_2_RATES : WEEK_32_33_LAYER_1_RATES;
       if (["34", "35"].includes(String(week))) return layer === "LAYER 2" ? WEEK_34_35_LAYER_2_RATES : WEEK_34_35_LAYER_1_RATES;
       if (String(week) === "45") return layer === "LAYER 2" ? WEEK_45_LAYER_2_RATES : WEEK_45_LAYER_1_RATES;
+      if (String(week) === "52") return layer === "LAYER 2" ? WEEK_52_LAYER_2_RATES : WEEK_52_LAYER_1_RATES;
       if (["47", "48", "49", "50", "51"].includes(String(week))) return layer === "LAYER 2" ? WEEK_47_LAYER_2_RATES : WEEK_47_LAYER_1_RATES;
       if (String(week) === "46") return layer === "LAYER 2" ? WEEK_46_LAYER_2_RATES : WEEK_46_LAYER_1_RATES;
       return layer === "LAYER 2" ? WEEK_23_24_LAYER_2_RATES : WEEK_23_24_LAYER_1_RATES;
     }
     function priceTableIncentiveContext() {
       const singleWeek = selectedSingleWeek();
-      const week = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"].includes(singleWeek) ? singleWeek : "26";
+      const week = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"].includes(singleWeek) ? singleWeek : "26";
       const selectedTeams = selectedValues(teamFilter).map(normalizedTeamCategory).filter((team) => team && team !== "ALL");
       const selectedTeam = selectedTeams.length === 1 ? selectedTeams[0] : "";
       const layer = selectedTeam === "LAYER 2" ? "LAYER 2" : "LAYER 1";
@@ -2350,10 +2383,10 @@
     }
 
     function agentTiersForWeek(week) {
-      return ["47", "48", "49", "50", "51"].includes(String(week)) ? WEEK_47_LAYER_TIERS : String(week) === "46" ? WEEK_46_LAYER_TIERS : String(week) === "45" ? WEEK_45_LAYER_TIERS : (["34", "35"].includes(String(week)) ? WEEK_34_35_LAYER_TIERS : (["32", "33"].includes(String(week)) ? WEEK_32_33_LAYER_TIERS : (["30", "31"].includes(String(week)) ? WEEK_30_LAYER_TIERS : (["28", "29"].includes(String(week)) ? WEEK_28_LAYER_1_TIERS : WEEK_25_LAYER_1_TIERS))));
+      return String(week) === "52" ? WEEK_52_LAYER_TIERS : ["47", "48", "49", "50", "51"].includes(String(week)) ? WEEK_47_LAYER_TIERS : String(week) === "46" ? WEEK_46_LAYER_TIERS : String(week) === "45" ? WEEK_45_LAYER_TIERS : (["34", "35"].includes(String(week)) ? WEEK_34_35_LAYER_TIERS : (["32", "33"].includes(String(week)) ? WEEK_32_33_LAYER_TIERS : (["30", "31"].includes(String(week)) ? WEEK_30_LAYER_TIERS : (["28", "29"].includes(String(week)) ? WEEK_28_LAYER_1_TIERS : WEEK_25_LAYER_1_TIERS))));
     }
     // Kalkulator incentive agent Layer 1 / Layer 2 (permintaan user 5 Des 2026)
-    const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"];
+    const CALC_L1_WEEKS = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"];
     const calcL1State = { week: "", layer: "LAYER 1", target: 0, revenue: {}, th: 0 };
     const calcL1LayerLabel = () => calcL1State.layer === "LAYER 2" ? "Layer 2" : "Layer 1";
     function calcL1Entries(c) { const list = calcL1State.revenue[c]; return Array.isArray(list) && list.length ? list : [0]; }
@@ -2521,7 +2554,7 @@
       }).join("");
     }
     function schemaInfoCard() {
-      const schemaWeekList = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51"];
+      const schemaWeekList = ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "45", "46", "47", "48", "49", "50", "51", "52"];
       const pickedWeeks = selectedValues(weekFilter)
         .filter((value) => value !== "all" && schemaWeekList.includes(String(value)))
         .sort((a, b) => Number(a) - Number(b));
